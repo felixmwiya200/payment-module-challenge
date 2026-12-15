@@ -31,8 +31,19 @@ class ReconciliationWorker:
                         TransactionStatus.PENDING_GATEWAY, live_status, PaymentMode(row["payment_mode"])
                     )
                     await conn.execute(
-                        "UPDATE transactions SET status = $1, updated_at = NOW() WHERE transaction_id = $2",
+                        """
+                        UPDATE transactions
+                        SET status = $1, istem_synced = FALSE,
+                            status_updated_by = 'reconciliation_worker', updated_at = NOW()
+                        WHERE transaction_id = $2
+                        """,
                         live_status.value, row["transaction_id"],
+                    )
+                    await self.orchestrator._sync_callback_only(
+                        conn, row["transaction_id"], row["fbr_number"], row["booking_ref"],
+                        row["trans_ref_id"], Decimal(str(row["amount_paid"])),
+                        live_status, row["fund_ref_no"] or row["trans_ref_id"],
+                        "reconciliation_worker", row["transaction_date"],
                     )
 
             unsynced_rows = await conn.fetch(
