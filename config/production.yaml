@@ -1,0 +1,19 @@
+﻿environment: production
+institution_code: ${INSTITUTION_CODE}
+currency: INR
+adapters:
+  online_gateway:
+    enabled: true
+    provider: ${GATEWAY_PROVIDER}
+    checkout_base_url: ${GATEWAY_CHECKOUT_URL}
+  offline_bank:
+    enabled: true
+    require_checker_approval: true
+    allowed_methods:
+      - NEFT_RTGS
+      - DEMAND_DRAFT
+      - PURCHASE_ORDER
+      - CREDIT_NOTE
+  grant_ledger:
+    enabled: true
+    require_checker_approval: true

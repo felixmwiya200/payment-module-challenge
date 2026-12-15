@@ -1,0 +1,19 @@
+﻿environment: sandbox
+institution_code: INST_SANDBOX_042
+currency: INR
+adapters:
+  online_gateway:
+    enabled: true
+    provider: mock_sandbox_gateway
+    checkout_base_url: https://sandbox-gateway.example.org/checkout
+  offline_bank:
+    enabled: true
+    require_checker_approval: true
+    allowed_methods:
+      - NEFT_RTGS
+      - DEMAND_DRAFT
+      - PURCHASE_ORDER
+      - CREDIT_NOTE
+  grant_ledger:
+    enabled: true
+    require_checker_approval: true
