@@ -2,18 +2,33 @@
 
 
 class PaymentMode(StrEnum):
-    ONLINE_GATEWAY = "ONLINE_GATEWAY"
-    GRANT_LEDGER = "GRANT_LEDGER"
-    OFFLINE_BANK = "OFFLINE_BANK"
+    GATEWAY = "GATEWAY"
+    OFFLINE = "OFFLINE"
+    ZERO_PAYMENT = "ZERO_PAYMENT"
+
+
+class OfflinePaymentMethod(StrEnum):
+    NEFT_RTGS = "NEFT_RTGS"
+    DEMAND_DRAFT = "DEMAND_DRAFT"
+    PURCHASE_ORDER = "PURCHASE_ORDER"
+    CREDIT_NOTE = "CREDIT_NOTE"
+
+
+class IStemCallbackStatus(StrEnum):
+    SUCCESS = "SUCCESS"
+    FAILED = "FAILED"
+    PENDING_VERIFICATION = "PENDING_VERIFICATION"
+    CANCELLED = "CANCELLED"
 
 
 class TransactionStatus(StrEnum):
     FETCHED = "FETCHED"
     INITIATED = "INITIATED"
     PENDING_GATEWAY = "PENDING_GATEWAY"
-    PENDING_CHECKER = "PENDING_CHECKER"
+    PENDING_VERIFICATION = "PENDING_VERIFICATION"
     SUCCESS = "SUCCESS"
     FAILED = "FAILED"
+    CANCELLED = "CANCELLED"
     REVERSED = "REVERSED"
 
 
@@ -25,24 +40,40 @@ ALLOWED_TRANSITIONS: dict[TransactionStatus, set[TransactionStatus]] = {
     TransactionStatus.FETCHED: {TransactionStatus.INITIATED},
     TransactionStatus.INITIATED: {
         TransactionStatus.PENDING_GATEWAY,
-        TransactionStatus.PENDING_CHECKER,
+        TransactionStatus.PENDING_VERIFICATION,
         TransactionStatus.SUCCESS,
         TransactionStatus.FAILED,
+        TransactionStatus.CANCELLED,
     },
     TransactionStatus.PENDING_GATEWAY: {
         TransactionStatus.SUCCESS,
         TransactionStatus.FAILED,
+        TransactionStatus.CANCELLED,
     },
-    TransactionStatus.PENDING_CHECKER: {
+    TransactionStatus.PENDING_VERIFICATION: {
         TransactionStatus.SUCCESS,
         TransactionStatus.FAILED,
+        TransactionStatus.CANCELLED,
     },
     TransactionStatus.SUCCESS: {
         TransactionStatus.REVERSED,
     },
     TransactionStatus.FAILED: set(),
+    TransactionStatus.CANCELLED: set(),
     TransactionStatus.REVERSED: set(),
 }
+
+
+def to_istem_callback_status(status: TransactionStatus) -> IStemCallbackStatus | None:
+    """Map internal transaction state to approved I-STEM stat_pmt values."""
+    mapping: dict[TransactionStatus, IStemCallbackStatus] = {
+        TransactionStatus.PENDING_GATEWAY: IStemCallbackStatus.PENDING_VERIFICATION,
+        TransactionStatus.PENDING_VERIFICATION: IStemCallbackStatus.PENDING_VERIFICATION,
+        TransactionStatus.SUCCESS: IStemCallbackStatus.SUCCESS,
+        TransactionStatus.FAILED: IStemCallbackStatus.FAILED,
+        TransactionStatus.CANCELLED: IStemCallbackStatus.CANCELLED,
+    }
+    return mapping.get(status)
 
 
 def validate_transition(
@@ -56,8 +87,8 @@ def validate_transition(
             f"Illegal transition from {current.value} to {target.value}"
         )
 
-    if mode == PaymentMode.OFFLINE_BANK and target == TransactionStatus.SUCCESS:
-        if current != TransactionStatus.PENDING_CHECKER or not checker_verified:
+    if mode == PaymentMode.OFFLINE and target == TransactionStatus.SUCCESS:
+        if current != TransactionStatus.PENDING_VERIFICATION or not checker_verified:
             raise InvalidStateTransitionError(
-                "OFFLINE_BANK transactions require Maker-Checker approval before SUCCESS"
+                "OFFLINE transactions require Maker-Checker approval before SUCCESS"
             )

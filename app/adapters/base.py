@@ -4,24 +4,33 @@ from typing import Any
 from uuid import UUID
 from pydantic import BaseModel, Field
 
-from app.core.state_machine import PaymentMode, TransactionStatus
+from app.core.state_machine import (
+    OfflinePaymentMethod,
+    PaymentMode,
+    TransactionStatus,
+)
 
 
 class PaymentInitiationRequest(BaseModel):
     transaction_id: UUID
-    fbr_id: str
-    amount: Decimal = Field(..., gt=0, decimal_places=2)
+    trans_ref_id: str
+    fbr_number: str
+    booking_ref: str
+    amount_paid: Decimal = Field(..., ge=0, decimal_places=2)
     currency: str = "INR"
-    researcher_id: str
+    res_usr_id: int
     idempotency_key: str
+    payment_mode: PaymentMode
+    payment_method: OfflinePaymentMethod | None = None
     metadata: dict[str, Any] = Field(default_factory=dict)
 
 
 class PaymentInitiationResponse(BaseModel):
     transaction_id: UUID
+    trans_ref_id: str
     status: TransactionStatus
     gateway_order_id: str | None = None
-    external_txn_ref: str | None = None
+    fund_ref_no: str | None = None
     redirect_url: str | None = None
     sdk_payload: dict[str, Any] | None = None
     message: str
@@ -30,8 +39,9 @@ class PaymentInitiationResponse(BaseModel):
 class CallbackVerificationResult(BaseModel):
     is_valid: bool
     event_id: str
+    trans_ref_id: str | None = None
     gateway_order_id: str | None = None
-    external_txn_ref: str | None = None
+    fund_ref_no: str | None = None
     status: TransactionStatus
     failure_reason: str | None = None
     raw_payload: dict[str, Any] = Field(default_factory=dict)
@@ -39,9 +49,10 @@ class CallbackVerificationResult(BaseModel):
 
 class RefundRequest(BaseModel):
     transaction_id: UUID
-    fbr_id: str
-    external_txn_ref: str
-    amount: Decimal = Field(..., gt=0, decimal_places=2)
+    trans_ref_id: str
+    fbr_number: str
+    fund_ref_no: str
+    amount_paid: Decimal = Field(..., gt=0, decimal_places=2)
     reason: str
 
 
@@ -52,7 +63,7 @@ class RefundResult(BaseModel):
 
 
 class BasePaymentAdapter(ABC):
-    """Unified interface implemented by Online, Grant Ledger, and Offline adapters."""
+    """Unified interface implemented by Gateway, Offline, and Grant Ledger adapters."""
 
     mode: PaymentMode
     adapter_name: str
@@ -64,7 +75,7 @@ class BasePaymentAdapter(ABC):
     async def initiate_payment(
         self, request: PaymentInitiationRequest
     ) -> PaymentInitiationResponse:
-        """Start payment flow, authorize ledger debit, or queue offline UTR."""
+        """Initiate payment, queue offline instrument, or debit institutional grant."""
 
     @abstractmethod
     async def verify_callback(
@@ -73,8 +84,8 @@ class BasePaymentAdapter(ABC):
         """Verify cryptographic signature and normalize inbound gateway webhook."""
 
     @abstractmethod
-    async def check_status(self, external_ref: str) -> TransactionStatus:
-        """Query institutional gateway/ledger directly during reconciliation."""
+    async def check_status(self, fund_ref_no: str) -> TransactionStatus:
+        """Query institutional gateway or ledger directly during reconciliation."""
 
     @abstractmethod
     async def process_refund(self, request: RefundRequest) -> RefundResult:

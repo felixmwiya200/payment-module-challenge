@@ -1,32 +1,29 @@
-﻿# AGENTS.md — I-STEM Payment Integration Module
+﻿# AGENTS.md — I-STEM Payment Integration Module (Spec v1.0 Aligned)
 
 ## 1. Mission & Non-Negotiable Constraints
-This repository implements a reusable, configurable payment integration middleware connecting institutional payment systems with the **I-STEM Facility Booking Record (FBR)** workflow under **GPL-3.0**.
-- **Synthetic Data Only:** NEVER include real institutional keys, bank credentials, PII, or production FBR records in code, tests, logs, or docs.
-- **Zero Hardcoded Secrets:** All API keys, webhook secrets, and DB URLs must load via environment variables (`app/config.py`).
-- **Preserve Upstream Files:** Do NOT overwrite or delete `LICENSE` (GPL-3.0), `CONTRIBUTING.md`, or `.github/` workflows/templates.
-- **Strict I-STEM Schema Adherence:** Outbound status updates and inbound FBR parsing must strictly follow `specs/istem_fbr_schema.json`. Do not invent custom status strings when communicating with I-STEM.
-- **Financial Precision:** Always use `Decimal` in Python and `NUMERIC(12, 2)` in PostgreSQL for monetary amounts. NEVER use `float`.
+Reusable payment integration middleware connecting institutional payment workflows with I-STEM Facility Booking Records (FBR) under **GPL-3.0**.
+- **Synthetic Data Only:** NEVER commit real credentials, JWTs, GSTINs, bank details, or live FBR records.
+- **Zero Hardcoded Secrets:** Load `ISTEM_API_USERNAME`, `ISTEM_API_PASSWORD`, `ISTEM_BASE_URL`, webhook secrets, and DB URLs strictly from environment variables.
+- **Preserve Upstream Files:** Do NOT modify or delete `LICENSE` (GPL-3.0), `CONTRIBUTING.md`, or `.github/`.
+- **Financial Precision:** Use `Decimal` in Python and `NUMERIC(12, 2)` in PostgreSQL. NEVER use `float`.
 
-## 2. Team Ownership & File Boundaries
-Respect module boundaries to avoid merge conflicts during parallel development:
+## 2. Official I-STEM Sandbox API v1.0 Wire Rules (`specs/istem_fbr_schema.json`)
+- **Authentication:** Obtain JWT via `POST /auth/token` (`username`, `password`) and pass it in HTTP header `Token: <jwt>`.
+- **Payment Initiation (`POST /api/payments/save-payment-details`):**
+  - `payment_mode`: `GATEWAY` | `OFFLINE` | `ZERO_PAYMENT`
+  - `payment_method` (required when `payment_mode == OFFLINE`): `NEFT_RTGS` | `DEMAND_DRAFT` | `PURCHASE_ORDER` | `CREDIT_NOTE`
+  - Institutional Grant/Wallet debits map externally to `payment_mode="OFFLINE"`, `payment_method="CREDIT_NOTE"` (or `"PURCHASE_ORDER"`).
+- **Outbound Status Callback (`POST /api/payments/callback`):**
+  - MUST be sent as **POST form fields** (`application/x-www-form-urlencoded`), NOT JSON.
+  - Required fields: `trans_ref_id`, `stat_pmt`, `amount_paid`, `currency`, `booking_ref` (= `str(request_id)`), `callback_time`, `status_updated_by`, `status_updated_at`, `transaction_date`, `fund_ref_no`, `fbr_number`. Optional: `inv_number`, `remarks`.
+  - Allowed `stat_pmt` values: `SUCCESS` | `FAILED` | `PENDING_VERIFICATION` | `CANCELLED`.
+  - Timestamp format: `%Y-%m-%d %H:%M:%S`.
+
+## 3. Team Ownership & File Boundaries
 - **Felix (`felixmwiya200`):** `app/core/*`, `app/istem_client/*`, `app/adapters/grant_ledger.py`, `docs/architecture.md`, `docs/institutional_sop.md`
 - **Hitesh (`T-HITESH-CHOW`):** `app/security/*`, `app/reconciliation/*`, `tests/*`, `Dockerfile`, `docker-compose.yml`, `docs/api_documentation.md`, `docs/installation_guide.md`
 - **Rupam (`mondalrupam535`):** `app/adapters/base.py`, `app/adapters/registry.py`, `app/adapters/online_gateway.py`, `app/adapters/offline_bank.py`, `app/ui/*`
 
-## 3. Canonical Transaction State Machine
-Every transaction in `transactions.status` MUST use one of these exact states:
-- `FETCHED`: Validated FBR pulled from I-STEM; payment not yet started.
-- `INITIATED`: Payment order or ledger hold created.
-- `PENDING_GATEWAY`: Awaiting asynchronous webhook or gateway confirmation (`ONLINE_GATEWAY`).
-- `PENDING_CHECKER`: Offline UTR/challan logged by Maker; awaiting Checker approval (`OFFLINE_BANK`).
-- `SUCCESS`: Verified settlement; eligible to push final success status to I-STEM.
-- `FAILED`: Gateway decline, insufficient grant balance, or Checker rejection.
-- `REVERSED`: Post-settlement refund or reversal completed and reconciled.
-
-**Critical Invariant:** An `OFFLINE_BANK` transaction MUST NOT transition to `SUCCESS` or trigger an outbound I-STEM success update without passing through `PENDING_CHECKER` with `checker_id != maker_id`.
-
-## 4. Security & Reliability Standards
-- **Idempotency:** Every payment initiation and webhook handler requires a unique `idempotency_key` / `event_id`. Duplicate events must return HTTP 200 with the existing transaction state without re-debiting funds.
-- **Replay Protection:** Reject inbound webhooks or callbacks whose timestamp header deviates by more than 300 seconds from UTC server time.
-- **Auditability:** Every state transition must insert an immutable row into `audit_logs`.
+## 4. Internal State Machine & Maker-Checker Invariant
+- Internal `TransactionStatus`: `FETCHED`, `INITIATED`, `PENDING_GATEWAY`, `PENDING_VERIFICATION`, `SUCCESS`, `FAILED`, `CANCELLED`, `REVERSED`.
+- Any `OFFLINE` payment (`NEFT_RTGS`, `DEMAND_DRAFT`, `PURCHASE_ORDER`, `CREDIT_NOTE`) MUST pass through `PENDING_VERIFICATION` with `checker_id != maker_id` before transitioning to `SUCCESS` or pushing `stat_pmt="SUCCESS"` to I-STEM.
