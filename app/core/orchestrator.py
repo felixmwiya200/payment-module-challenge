@@ -137,7 +137,7 @@ class PaymentOrchestrator:
                     transaction_id, trans_ref_id, fbr_number, booking_ref,
                     idempotency_key, payment_mode, payment_method, adapter_name,
                     amount_paid, status, grant_code, maker_id, status_updated_by
-                ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'INITIATED', $10, $11, $11)
+                ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'INITIATED', $10, $11, $12)
                 """,
                 txn_id, trans_ref_id, fbr_number, booking_ref, idempotency_key,
                 payment_mode.value, effective_method.value if effective_method else None,
