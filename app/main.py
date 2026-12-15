@@ -112,6 +112,17 @@ async def gateway_webhook(
     x_timestamp: str = Header(...),
 ) -> dict[str, Any]:
     raw_body = await request.body()
+    headers = dict(request.headers)
+    request.app.state.replay_guard.validate_timestamp(x_timestamp)
+
+    adapter = request.app.state.orchestrator.adapters.get(adapter_name)
+    if not adapter:
+        raise HTTPException(status_code=400, detail=f"Unknown adapter: {adapter_name}")
+
+    cb = await adapter.verify_callback(headers, raw_body)
+    if not cb.is_valid:
+        raise HTTPException(status_code=401, detail="Invalid gateway webhook signature")
+
     is_new = await request.app.state.replay_guard.check_and_record(
         event_id=x_event_id, source=adapter_name, timestamp_header=x_timestamp
     )
@@ -120,7 +131,7 @@ async def gateway_webhook(
 
     try:
         return await request.app.state.orchestrator.process_gateway_webhook(
-            adapter_name=adapter_name, headers=dict(request.headers), raw_body=raw_body
+            adapter_name=adapter_name, headers=headers, raw_body=raw_body
         )
     except PermissionError as exc:
         raise HTTPException(status_code=401, detail=str(exc)) from exc
