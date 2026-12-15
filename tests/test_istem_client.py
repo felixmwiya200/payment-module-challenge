@@ -1,0 +1,107 @@
+﻿from datetime import datetime, timezone
+from decimal import Decimal
+from urllib.parse import parse_qs
+import httpx
+import pytest
+
+from app.core.state_machine import (
+    IStemCallbackStatus,
+    OfflinePaymentMethod,
+    PaymentMode,
+)
+from app.istem_client.client import IStemSandboxClient
+from app.istem_client.mapper import (
+    OutboundCallbackPayload,
+    SavePaymentDetailsRequest,
+)
+
+
+def test_fbr_validation_accepts_valid_v1_payload(sample_fbr_v1: dict) -> None:
+    fbr = IStemSandboxClient.validate_fbr_payload(sample_fbr_v1)
+    assert fbr.fbr_number == "9999000123"
+    assert fbr.total_payable == Decimal("1180.00")
+
+
+def test_fbr_validation_rejects_cancelled_or_mismatched_tax(sample_fbr_v1: dict) -> None:
+    cancelled = {**sample_fbr_v1, "fbr_stage": "CANCELLED"}
+    with pytest.raises(ValueError, match="non-payable stage"):
+        IStemSandboxClient.validate_fbr_payload(cancelled)
+
+    tampered_total = {**sample_fbr_v1, "total_payable": "999.00"}
+    with pytest.raises(ValueError, match="total_payable"):
+        IStemSandboxClient.validate_fbr_payload(tampered_total)
+
+
+def test_save_payment_details_serialization() -> None:
+    req = SavePaymentDetailsRequest(
+        fbr_number="9999000123",
+        booking_ref="100123",
+        trans_ref_id="SBX00000000001",
+        amount_payable=Decimal("1180.00"),
+        payment_mode=PaymentMode.OFFLINE,
+        payment_method=OfflinePaymentMethod.CREDIT_NOTE,
+    )
+    payload = req.to_payload()
+    assert payload["payment_mode"] == "OFFLINE"
+    assert payload["payment_method"] == "CREDIT_NOTE"
+    assert payload["amount_payable"] == "1180.00"
+
+
+@pytest.mark.asyncio
+async def test_istem_client_auth_token_header_and_form_callback(monkeypatch: pytest.MonkeyPatch) -> None:
+    auth_calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal auth_calls
+        if request.url.path == "/auth/token":
+            auth_calls += 1
+            return httpx.Response(200, json={"token": f"jwt-token-{auth_calls}"})
+
+        if request.url.path == "/api/payments/callback":
+            if request.headers.get("Token") == "jwt-token-1":
+                return httpx.Response(401, json={"error": "Invalid or expired token"})
+            assert request.headers.get("Token") == "jwt-token-2"
+            assert request.headers.get("Content-Type", "").startswith(
+                "application/x-www-form-urlencoded"
+            )
+            parsed = parse_qs(request.content.decode("utf-8"))
+            assert parsed["fbr_number"] == ["9999000123"]
+            assert parsed["stat_pmt"] == ["SUCCESS"]
+            assert parsed["amount_paid"] == ["1180.00"]
+            assert parsed["callback_time"] == ["2026-11-25 11:32:08"]
+            return httpx.Response(200, json={"status": "RECEIVED"})
+
+        return httpx.Response(404)
+
+    transport = httpx.MockTransport(handler)
+    orig_async_client = httpx.AsyncClient
+
+    def mock_async_client(*args, **kwargs):
+        kwargs["transport"] = transport
+        return orig_async_client(*args, **kwargs)
+
+    monkeypatch.setattr(httpx, "AsyncClient", mock_async_client)
+
+    client = IStemSandboxClient(
+        base_url="https://sandbox-api.istem.gov.in",
+        username="sandbox_user",
+        password="sandbox_pass",
+    )
+    dt = datetime(2026, 11, 25, 11, 32, 8, tzinfo=timezone.utc)
+    cb = OutboundCallbackPayload(
+        trans_ref_id="SBX00000000001",
+        stat_pmt=IStemCallbackStatus.SUCCESS,
+        amount_paid=Decimal("1180.00"),
+        booking_ref="100123",
+        callback_time=dt,
+        status_updated_by="sandbox.custodian",
+        status_updated_at=datetime(2026, 11, 25, 11, 32, 5, tzinfo=timezone.utc),
+        transaction_date=datetime(2026, 11, 25, 11, 32, 1, tzinfo=timezone.utc),
+        fund_ref_no="SBXBANK0000123",
+        fbr_number="9999000123",
+        inv_number="042/000777/26-27",
+        remarks="Sandbox payment",
+    )
+    res = await client.send_payment_callback(cb)
+    assert res == {"status": "RECEIVED"}
+    assert auth_calls == 2
