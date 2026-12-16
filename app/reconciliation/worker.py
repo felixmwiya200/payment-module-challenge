@@ -1,17 +1,27 @@
+import asyncio
 from decimal import Decimal
+import logging
 from typing import Any
 import asyncpg
 
 from app.core.orchestrator import PaymentOrchestrator
 from app.core.state_machine import PaymentMode, TransactionStatus, validate_transition
 
+logger = logging.getLogger(__name__)
+
 
 class ReconciliationWorker:
     """Reconciles pending online gateway orders and retries unsynced I-STEM callbacks."""
 
-    def __init__(self, db_pool: asyncpg.Pool, orchestrator: PaymentOrchestrator) -> None:
+    def __init__(
+        self,
+        db_pool: asyncpg.Pool,
+        orchestrator: PaymentOrchestrator,
+        max_sync_attempts: int = 10,
+    ) -> None:
         self.db_pool = db_pool
         self.orchestrator = orchestrator
+        self.max_sync_attempts = max_sync_attempts
 
     async def reconcile_all(self) -> dict[str, Any]:
         gateway_checked = 0
@@ -50,8 +60,10 @@ class ReconciliationWorker:
                 """
                 SELECT * FROM transactions
                 WHERE istem_synced = FALSE
+                  AND istem_sync_attempts < $1
                   AND status IN ('PENDING_GATEWAY', 'PENDING_VERIFICATION', 'SUCCESS', 'FAILED', 'CANCELLED')
-                """
+                """,
+                self.max_sync_attempts,
             )
             for row in unsynced_rows:
                 await self.orchestrator._sync_callback_only(
@@ -66,3 +78,39 @@ class ReconciliationWorker:
             "pending_gateway_checked": gateway_checked,
             "unsynced_callbacks_retried": callbacks_retried,
         }
+
+    async def get_exceptions(self) -> dict[str, Any]:
+        """Return stuck gateway/offline transactions and exhausted callback retries."""
+        async with self.db_pool.acquire() as conn:
+            stuck_rows = await conn.fetch(
+                """
+                SELECT transaction_id, trans_ref_id, fbr_number, status, adapter_name,
+                       istem_synced, istem_sync_attempts, failure_reason, updated_at
+                FROM transactions
+                WHERE status IN ('PENDING_GATEWAY', 'PENDING_VERIFICATION')
+                   OR (istem_synced = FALSE AND istem_sync_attempts >= $1)
+                ORDER BY updated_at ASC
+                """,
+                self.max_sync_attempts,
+            )
+        items = [dict(r) for r in stuck_rows]
+        dead_letter_count = sum(
+            1 for r in items if not r["istem_synced"] and r["istem_sync_attempts"] >= self.max_sync_attempts
+        )
+        return {
+            "total_exceptions": len(items),
+            "dead_letter_unsynced": dead_letter_count,
+            "max_sync_attempts": self.max_sync_attempts,
+            "items": items,
+        }
+
+    async def run_periodic(self, interval_seconds: int) -> None:
+        """Background reconciliation loop stopped cleanly via asyncio.CancelledError."""
+        while True:
+            try:
+                await self.reconcile_all()
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                logger.exception("Periodic reconciliation error: %s", exc)
+            await asyncio.sleep(interval_seconds)

@@ -1,4 +1,5 @@
-from contextlib import asynccontextmanager
+import asyncio
+from contextlib import asynccontextmanager, suppress
 from typing import Any
 from uuid import UUID
 import asyncpg
@@ -6,7 +7,7 @@ from fastapi import FastAPI, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from app.adapters.registry import build_adapter_registry
-from app.config import get_settings
+from app.config import Settings, get_settings
 from app.core.orchestrator import PaymentOrchestrator
 from app.core.state_machine import (
     InvalidStateTransitionError,
@@ -15,7 +16,7 @@ from app.core.state_machine import (
 )
 from app.istem_client.client import IStemSandboxClient
 from app.reconciliation.worker import ReconciliationWorker
-from app.security.rbac import require_role
+from app.security.rbac import ActorIdentity, require_role, resolve_actor_identity
 from app.security.replay_guard import ReplayGuard
 
 
@@ -37,27 +38,85 @@ class RefundBody(BaseModel):
     reason: str
 
 
+def _get_app_settings(request: Request) -> Settings:
+    return getattr(request.app.state, "settings", None) or get_settings()
+
+
+def _authorize_request(
+    request: Request,
+    *,
+    allowed_roles: set[str],
+    x_actor_id: str | None,
+    x_actor_role: str | None,
+    x_api_key: str | None,
+    authorization: str | None,
+    require_explicit_actor_headers: bool = False,
+) -> ActorIdentity:
+    settings = _get_app_settings(request)
+    if (
+        require_explicit_actor_headers
+        and settings.auth_mode.strip().lower() == "headers"
+        and (not x_actor_id or not x_actor_role)
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail="X-Actor-Id and X-Actor-Role headers are required in headers auth mode",
+        )
+    identity = resolve_actor_identity(
+        auth_mode=settings.auth_mode,
+        x_actor_id=x_actor_id,
+        x_actor_role=x_actor_role,
+        x_api_key=x_api_key,
+        authorization=authorization,
+        api_keys_json=settings.api_keys_json,
+        auth_hmac_secret=settings.auth_hmac_secret,
+    )
+    require_role(identity.actor_role, allowed_roles)
+    return identity
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings = get_settings()
     pool = await asyncpg.create_pool(dsn=settings.database_url, min_size=2, max_size=10)
     adapter_cfg = settings.load_adapter_config()
     adapters = build_adapter_registry(
-        config=adapter_cfg, db_pool=pool, webhook_secret=settings.gateway_webhook_secret
+        config=adapter_cfg,
+        db_pool=pool,
+        webhook_secret=settings.gateway_webhook_secret,
+        gateway_api_base_url=settings.gateway_api_base_url,
+        gateway_api_key=settings.gateway_api_key,
+        gateway_api_secret=settings.gateway_api_secret,
     )
     istem_client = IStemSandboxClient(
         base_url=settings.istem_base_url,
         username=settings.istem_api_username,
         password=settings.istem_api_password,
     )
+    app.state.settings = settings
     app.state.db_pool = pool
     app.state.orchestrator = PaymentOrchestrator(
         db_pool=pool, istem_client=istem_client, adapters=adapters, dry_run=settings.istem_dry_run
     )
     app.state.replay_guard = ReplayGuard(db_pool=pool, max_skew_seconds=settings.replay_window_seconds)
-    app.state.reconciler = ReconciliationWorker(db_pool=pool, orchestrator=app.state.orchestrator)
-    yield
-    await pool.close()
+    app.state.reconciler = ReconciliationWorker(
+        db_pool=pool,
+        orchestrator=app.state.orchestrator,
+        max_sync_attempts=settings.max_istem_sync_attempts,
+    )
+    reconcile_task: asyncio.Task[None] | None = None
+    if settings.reconciliation_interval_seconds > 0:
+        reconcile_task = asyncio.create_task(
+            app.state.reconciler.run_periodic(settings.reconciliation_interval_seconds)
+        )
+    try:
+        yield
+    finally:
+        if reconcile_task is not None:
+            reconcile_task.cancel()
+            with suppress(asyncio.CancelledError):
+                await reconcile_task
+        await pool.close()
 
 
 app = FastAPI(
@@ -74,7 +133,22 @@ async def health() -> dict[str, str]:
 
 
 @app.post("/api/v1/fbr/ingest", tags=["FBR"])
-async def ingest_fbr(raw_fbr: dict[str, Any], request: Request) -> dict[str, Any]:
+async def ingest_fbr(
+    raw_fbr: dict[str, Any],
+    request: Request,
+    x_actor_id: str | None = Header(default="researcher.sandbox"),
+    x_actor_role: str | None = Header(default="RESEARCHER"),
+    x_api_key: str | None = Header(default=None),
+    authorization: str | None = Header(default=None),
+) -> dict[str, Any]:
+    _authorize_request(
+        request,
+        allowed_roles={"RESEARCHER", "MAKER", "ADMIN"},
+        x_actor_id=x_actor_id,
+        x_actor_role=x_actor_role,
+        x_api_key=x_api_key,
+        authorization=authorization,
+    )
     try:
         fbr = await request.app.state.orchestrator.ingest_fbr(raw_fbr)
         return {"status": "INGESTED", "fbr_number": fbr.fbr_number, "total_payable": str(fbr.total_payable)}
@@ -82,14 +156,51 @@ async def ingest_fbr(raw_fbr: dict[str, Any], request: Request) -> dict[str, Any
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
+@app.get("/api/v1/fbr/{fbr_number}", tags=["FBR"])
+async def get_fbr_status(
+    fbr_number: str,
+    request: Request,
+    x_actor_id: str | None = Header(default="researcher.sandbox"),
+    x_actor_role: str | None = Header(default="RESEARCHER"),
+    x_api_key: str | None = Header(default=None),
+    authorization: str | None = Header(default=None),
+) -> dict[str, Any]:
+    _authorize_request(
+        request,
+        allowed_roles={"RESEARCHER", "MAKER", "CHECKER", "ADMIN"},
+        x_actor_id=x_actor_id,
+        x_actor_role=x_actor_role,
+        x_api_key=x_api_key,
+        authorization=authorization,
+    )
+    async with request.app.state.db_pool.acquire() as conn:
+        fbr_row = await conn.fetchrow("SELECT * FROM fbr_records WHERE fbr_number = $1", fbr_number)
+        if not fbr_row:
+            raise HTTPException(status_code=404, detail=f"FBR {fbr_number} not found")
+        txn_rows = await conn.fetch(
+            "SELECT * FROM transactions WHERE fbr_number = $1 ORDER BY created_at DESC",
+            fbr_number,
+        )
+    return {"fbr": dict(fbr_row), "transactions": [dict(r) for r in txn_rows]}
+
+
 @app.post("/api/v1/payments/initiate", tags=["Payments"])
 async def initiate_payment(
     body: InitiatePaymentBody,
     request: Request,
-    x_actor_id: str = Header(default="researcher.sandbox"),
-    x_actor_role: str = Header(default="RESEARCHER"),
+    x_actor_id: str | None = Header(default="researcher.sandbox"),
+    x_actor_role: str | None = Header(default="RESEARCHER"),
+    x_api_key: str | None = Header(default=None),
+    authorization: str | None = Header(default=None),
 ) -> dict[str, Any]:
-    require_role(x_actor_role, {"RESEARCHER", "MAKER", "ADMIN"})
+    identity = _authorize_request(
+        request,
+        allowed_roles={"RESEARCHER", "MAKER", "ADMIN"},
+        x_actor_id=x_actor_id,
+        x_actor_role=x_actor_role,
+        x_api_key=x_api_key,
+        authorization=authorization,
+    )
     try:
         return await request.app.state.orchestrator.initiate_payment(
             fbr_number=body.fbr_number,
@@ -97,11 +208,65 @@ async def initiate_payment(
             payment_mode=body.payment_mode,
             payment_method=body.payment_method,
             idempotency_key=body.idempotency_key,
-            actor_id=x_actor_id,
+            actor_id=identity.actor_id,
             metadata=body.metadata,
         )
     except (ValueError, InvalidStateTransitionError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/transactions/{transaction_id}", tags=["Payments"])
+async def get_transaction(
+    transaction_id: UUID,
+    request: Request,
+    x_actor_id: str | None = Header(default="researcher.sandbox"),
+    x_actor_role: str | None = Header(default="RESEARCHER"),
+    x_api_key: str | None = Header(default=None),
+    authorization: str | None = Header(default=None),
+) -> dict[str, Any]:
+    _authorize_request(
+        request,
+        allowed_roles={"RESEARCHER", "MAKER", "CHECKER", "ADMIN"},
+        x_actor_id=x_actor_id,
+        x_actor_role=x_actor_role,
+        x_api_key=x_api_key,
+        authorization=authorization,
+    )
+    async with request.app.state.db_pool.acquire() as conn:
+        row = await conn.fetchrow("SELECT * FROM transactions WHERE transaction_id = $1", transaction_id)
+        if not row:
+            raise HTTPException(status_code=404, detail=f"Transaction {transaction_id} not found")
+        return dict(row)
+
+
+@app.get("/api/v1/transactions/{transaction_id}/audit", tags=["Payments"])
+async def get_transaction_audit(
+    transaction_id: UUID,
+    request: Request,
+    x_actor_id: str | None = Header(default="checker.sandbox"),
+    x_actor_role: str | None = Header(default="CHECKER"),
+    x_api_key: str | None = Header(default=None),
+    authorization: str | None = Header(default=None),
+) -> list[dict[str, Any]]:
+    _authorize_request(
+        request,
+        allowed_roles={"MAKER", "CHECKER", "ADMIN"},
+        x_actor_id=x_actor_id,
+        x_actor_role=x_actor_role,
+        x_api_key=x_api_key,
+        authorization=authorization,
+    )
+    async with request.app.state.db_pool.acquire() as conn:
+        exists = await conn.fetchval(
+            "SELECT 1 FROM transactions WHERE transaction_id = $1", transaction_id
+        )
+        if not exists:
+            raise HTTPException(status_code=404, detail=f"Transaction {transaction_id} not found")
+        rows = await conn.fetch(
+            "SELECT * FROM audit_logs WHERE transaction_id = $1 ORDER BY created_at ASC",
+            transaction_id,
+        )
+        return [dict(r) for r in rows]
 
 
 @app.post("/api/v1/webhooks/{adapter_name}", tags=["Webhooks"])
@@ -141,9 +306,20 @@ async def gateway_webhook(
 
 @app.get("/api/v1/offline/pending", tags=["Maker-Checker"])
 async def list_pending_offline(
-    request: Request, x_actor_role: str = Header(default="CHECKER")
+    request: Request,
+    x_actor_id: str | None = Header(default="checker.sandbox"),
+    x_actor_role: str | None = Header(default="CHECKER"),
+    x_api_key: str | None = Header(default=None),
+    authorization: str | None = Header(default=None),
 ) -> list[dict[str, Any]]:
-    require_role(x_actor_role, {"MAKER", "CHECKER", "ADMIN"})
+    _authorize_request(
+        request,
+        allowed_roles={"MAKER", "CHECKER", "ADMIN"},
+        x_actor_id=x_actor_id,
+        x_actor_role=x_actor_role,
+        x_api_key=x_api_key,
+        authorization=authorization,
+    )
     async with request.app.state.db_pool.acquire() as conn:
         rows = await conn.fetch(
             "SELECT * FROM transactions WHERE status = 'PENDING_VERIFICATION' ORDER BY created_at ASC"
@@ -156,13 +332,26 @@ async def verify_offline(
     transaction_id: UUID,
     body: CheckerDecisionBody,
     request: Request,
-    x_actor_id: str = Header(...),
-    x_actor_role: str = Header(...),
+    x_actor_id: str | None = Header(default=None),
+    x_actor_role: str | None = Header(default=None),
+    x_api_key: str | None = Header(default=None),
+    authorization: str | None = Header(default=None),
 ) -> dict[str, Any]:
-    require_role(x_actor_role, {"CHECKER", "ADMIN"})
+    identity = _authorize_request(
+        request,
+        allowed_roles={"CHECKER", "ADMIN"},
+        x_actor_id=x_actor_id,
+        x_actor_role=x_actor_role,
+        x_api_key=x_api_key,
+        authorization=authorization,
+        require_explicit_actor_headers=True,
+    )
     try:
         return await request.app.state.orchestrator.verify_offline_transaction(
-            transaction_id=transaction_id, checker_id=x_actor_id, approved=body.approved, remarks=body.remarks
+            transaction_id=transaction_id,
+            checker_id=identity.actor_id,
+            approved=body.approved,
+            remarks=body.remarks,
         )
     except PermissionError as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
@@ -175,13 +364,23 @@ async def refund_transaction(
     transaction_id: UUID,
     body: RefundBody,
     request: Request,
-    x_actor_id: str = Header(...),
-    x_actor_role: str = Header(...),
+    x_actor_id: str | None = Header(default=None),
+    x_actor_role: str | None = Header(default=None),
+    x_api_key: str | None = Header(default=None),
+    authorization: str | None = Header(default=None),
 ) -> dict[str, Any]:
-    require_role(x_actor_role, {"ADMIN"})
+    identity = _authorize_request(
+        request,
+        allowed_roles={"ADMIN"},
+        x_actor_id=x_actor_id,
+        x_actor_role=x_actor_role,
+        x_api_key=x_api_key,
+        authorization=authorization,
+        require_explicit_actor_headers=True,
+    )
     try:
         return await request.app.state.orchestrator.refund_transaction(
-            transaction_id=transaction_id, actor_id=x_actor_id, reason=body.reason
+            transaction_id=transaction_id, actor_id=identity.actor_id, reason=body.reason
         )
     except (ValueError, InvalidStateTransitionError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -189,7 +388,37 @@ async def refund_transaction(
 
 @app.post("/api/v1/reconcile", tags=["Reconciliation"])
 async def run_reconciliation(
-    request: Request, x_actor_role: str = Header(default="ADMIN")
+    request: Request,
+    x_actor_id: str | None = Header(default="admin.sandbox"),
+    x_actor_role: str | None = Header(default="ADMIN"),
+    x_api_key: str | None = Header(default=None),
+    authorization: str | None = Header(default=None),
 ) -> dict[str, Any]:
-    require_role(x_actor_role, {"ADMIN"})
+    _authorize_request(
+        request,
+        allowed_roles={"ADMIN"},
+        x_actor_id=x_actor_id,
+        x_actor_role=x_actor_role,
+        x_api_key=x_api_key,
+        authorization=authorization,
+    )
     return await request.app.state.reconciler.reconcile_all()
+
+
+@app.get("/api/v1/reconcile/exceptions", tags=["Reconciliation"])
+async def list_reconciliation_exceptions(
+    request: Request,
+    x_actor_id: str | None = Header(default="admin.sandbox"),
+    x_actor_role: str | None = Header(default="ADMIN"),
+    x_api_key: str | None = Header(default=None),
+    authorization: str | None = Header(default=None),
+) -> dict[str, Any]:
+    _authorize_request(
+        request,
+        allowed_roles={"CHECKER", "ADMIN"},
+        x_actor_id=x_actor_id,
+        x_actor_role=x_actor_role,
+        x_api_key=x_api_key,
+        authorization=authorization,
+    )
+    return await request.app.state.reconciler.get_exceptions()

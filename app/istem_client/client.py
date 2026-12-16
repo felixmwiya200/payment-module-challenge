@@ -24,11 +24,15 @@ class IStemSandboxClient:
         username: str,
         password: str,
         timeout_seconds: float = 15.0,
+        fbr_path_template: str = "/api/fbr/{fbr_number}",
+        transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.username = username
         self.password = password
         self.timeout = timeout_seconds
+        self.fbr_path_template = fbr_path_template
+        self._transport = transport
         self._jwt_token: str | None = None
 
     async def authenticate(self, client: httpx.AsyncClient) -> str:
@@ -56,7 +60,7 @@ class IStemSandboxClient:
         json_body: dict[str, Any] | None = None,
         form_data: dict[str, str] | None = None,
     ) -> dict[str, Any]:
-        async with httpx.AsyncClient(timeout=self.timeout) as client:
+        async with httpx.AsyncClient(timeout=self.timeout, transport=self._transport) as client:
             if not self._jwt_token:
                 await self.authenticate(client)
 
@@ -94,6 +98,13 @@ class IStemSandboxClient:
         fbr = IStemFBRPayload.model_validate(raw_fbr)
         fbr.assert_payable()
         return fbr
+
+    async def fetch_fbr(self, fbr_number: str) -> IStemFBRPayload:
+        """Fetch and validate a Facility Booking Record from the I-STEM API."""
+        path = self.fbr_path_template.format(fbr_number=fbr_number)
+        raw = await self._authorized_request("GET", path)
+        payload = raw.get("data", raw) if isinstance(raw, dict) else raw
+        return self.validate_fbr_payload(payload)
 
     async def save_payment_details(
         self, request: SavePaymentDetailsRequest
