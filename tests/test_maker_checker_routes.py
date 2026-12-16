@@ -96,6 +96,10 @@ class _FakeConn:
 
     async def fetch(self, query: str, *args: Any) -> list[dict[str, Any]]:
         q = " ".join(query.split())
+        if "FROM transactions WHERE status = $1" in q:
+            rows = [r for r in self.store.transactions.values() if r["status"] == args[0]]
+            rows.sort(key=lambda r: r["created_at"])
+            return [deepcopy(r) for r in rows]
         if "FROM transactions WHERE status = 'PENDING_VERIFICATION'" in q:
             rows = [r for r in self.store.transactions.values() if r["status"] == "PENDING_VERIFICATION"]
             rows.sort(key=lambda r: r["created_at"])

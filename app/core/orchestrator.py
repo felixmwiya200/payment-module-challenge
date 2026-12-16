@@ -9,6 +9,9 @@ import asyncpg
 
 from app.adapters.base import BasePaymentAdapter, PaymentInitiationRequest, RefundRequest
 from app.adapters.grant_ledger import GrantLedgerAdapter
+from app.adapters.registry import AdapterRegistry
+from app.core.models import CallbackSyncRequest
+from app.db.repository import TransactionRepository
 from app.core.state_machine import (
     OfflinePaymentMethod,
     PaymentMode,
@@ -33,13 +36,20 @@ class PaymentOrchestrator:
         self,
         db_pool: asyncpg.Pool,
         istem_client: IStemSandboxClient,
-        adapters: dict[str, BasePaymentAdapter],
+        adapters: dict[str, BasePaymentAdapter] | AdapterRegistry,
         dry_run: bool = True,
+        repository: TransactionRepository | None = None,
     ) -> None:
         self.db_pool = db_pool
         self.istem_client = istem_client
-        self.adapters = adapters
+        if isinstance(adapters, AdapterRegistry):
+            self.registry = adapters
+            self.adapters = adapters.as_dict()
+        else:
+            self.registry = AdapterRegistry(adapters)
+            self.adapters = adapters
         self.dry_run = dry_run
+        self.repo = repository or TransactionRepository()
 
     async def ingest_fbr(self, raw_fbr: dict[str, Any]) -> IStemFBRPayload:
         fbr = self.istem_client.validate_fbr_payload(raw_fbr)
@@ -227,13 +237,18 @@ class PaymentOrchestrator:
             return result
 
     async def process_gateway_webhook(
-        self, *, adapter_name: str, headers: dict[str, str], raw_body: bytes
+        self,
+        *,
+        adapter_name: str,
+        headers: dict[str, str],
+        raw_body: bytes,
+        verified_callback: Any = None,
     ) -> dict[str, Any]:
         adapter = self.adapters.get(adapter_name)
         if not adapter:
             raise ValueError(f"Unknown adapter: {adapter_name}")
 
-        cb = await adapter.verify_callback(headers, raw_body)
+        cb = verified_callback if verified_callback is not None else await adapter.verify_callback(headers, raw_body)
         if not cb.is_valid:
             raise PermissionError("Invalid gateway webhook signature")
 
@@ -265,10 +280,13 @@ class PaymentOrchestrator:
                 conn, row["transaction_id"], row["fbr_number"], current_status,
                 cb.status, "WEBHOOK", adapter_name, cb.raw_payload,
             )
-            await self._sync_callback_only(
-                conn, row["transaction_id"], row["fbr_number"], row["booking_ref"],
-                row["trans_ref_id"], Decimal(str(row["amount_paid"])),
-                cb.status, fund_ref, "gateway_webhook", row["transaction_date"],
+            await self.sync_transaction_callback(
+                conn,
+                CallbackSyncRequest.from_record(
+                    {**dict(row), "fund_ref_no": fund_ref},
+                    status=cb.status,
+                    updated_by="gateway_webhook",
+                ),
             )
             updated = await conn.fetchrow(
                 "SELECT * FROM transactions WHERE transaction_id = $1", row["transaction_id"]
@@ -332,10 +350,13 @@ class PaymentOrchestrator:
                     target_status, "CHECKER", checker_id, audit_meta,
                 )
 
-            await self._sync_callback_only(
-                conn, transaction_id, row["fbr_number"], row["booking_ref"],
-                row["trans_ref_id"], Decimal(str(row["amount_paid"])),
-                target_status, fund_ref, checker_id, row["transaction_date"],
+            await self.sync_transaction_callback(
+                conn,
+                CallbackSyncRequest.from_record(
+                    {**dict(row), "fund_ref_no": fund_ref},
+                    status=target_status,
+                    updated_by=checker_id,
+                ),
             )
             updated = await conn.fetchrow(
                 "SELECT * FROM transactions WHERE transaction_id = $1", transaction_id
@@ -434,10 +455,52 @@ class PaymentOrchestrator:
         if not self.dry_run:
             await self.istem_client.save_payment_details(save_req)
 
-        await self._sync_callback_only(
-            conn, txn_id, fbr_number, booking_ref, trans_ref_id,
-            amount_paid, status, fund_ref_no, updated_by, datetime.now(timezone.utc),
+        await self.sync_transaction_callback(
+            conn,
+            CallbackSyncRequest(
+                transaction_id=txn_id,
+                fbr_number=fbr_number,
+                booking_ref=booking_ref,
+                trans_ref_id=trans_ref_id,
+                amount_paid=amount_paid,
+                status=status,
+                fund_ref_no=fund_ref_no,
+                updated_by=updated_by,
+                transaction_date=datetime.now(timezone.utc),
+            ),
         )
+
+    async def sync_transaction_callback(
+        self,
+        conn: asyncpg.Connection,
+        sync_req: CallbackSyncRequest,
+    ) -> bool:
+        cb_status = to_istem_callback_status(sync_req.status)
+        if not cb_status:
+            return False
+
+        now = datetime.now(timezone.utc)
+        payload = OutboundCallbackPayload(
+            trans_ref_id=sync_req.trans_ref_id,
+            stat_pmt=cb_status,
+            amount_paid=sync_req.amount_paid,
+            booking_ref=sync_req.booking_ref,
+            callback_time=now,
+            status_updated_by=sync_req.updated_by,
+            status_updated_at=now,
+            transaction_date=sync_req.transaction_date,
+            fund_ref_no=sync_req.fund_ref_no,
+            fbr_number=sync_req.fbr_number,
+        )
+        try:
+            if not self.dry_run:
+                await self.istem_client.send_payment_callback(payload)
+            await self.repo.mark_callback_synced(conn, sync_req.transaction_id)
+            return True
+        except Exception as exc:
+            logger.exception("I-STEM callback sync failed for %s: %s", sync_req.trans_ref_id, exc)
+            await self.repo.mark_callback_failed(conn, sync_req.transaction_id, str(exc))
+            return False
 
     async def _sync_callback_only(
         self,
@@ -452,49 +515,23 @@ class PaymentOrchestrator:
         updated_by: str,
         txn_date: datetime,
     ) -> None:
-        cb_status = to_istem_callback_status(status)
-        if not cb_status:
-            return
-
-        now = datetime.now(timezone.utc)
-        payload = OutboundCallbackPayload(
-            trans_ref_id=trans_ref_id,
-            stat_pmt=cb_status,
-            amount_paid=amount_paid,
-            booking_ref=booking_ref,
-            callback_time=now,
-            status_updated_by=updated_by,
-            status_updated_at=now,
-            transaction_date=txn_date,
-            fund_ref_no=fund_ref_no,
-            fbr_number=fbr_number,
+        await self.sync_transaction_callback(
+            conn,
+            CallbackSyncRequest(
+                transaction_id=txn_id,
+                fbr_number=fbr_number,
+                booking_ref=booking_ref,
+                trans_ref_id=trans_ref_id,
+                amount_paid=amount_paid,
+                status=status,
+                fund_ref_no=fund_ref_no,
+                updated_by=updated_by,
+                transaction_date=txn_date,
+            ),
         )
-        try:
-            if not self.dry_run:
-                await self.istem_client.send_payment_callback(payload)
-            await conn.execute(
-                """
-                UPDATE transactions
-                SET istem_synced = TRUE, istem_sync_attempts = istem_sync_attempts + 1,
-                    istem_last_sync_at = NOW()
-                WHERE transaction_id = $1
-                """,
-                txn_id,
-            )
-        except Exception as exc:
-            logger.exception("I-STEM callback sync failed for %s: %s", trans_ref_id, exc)
-            await conn.execute(
-                """
-                UPDATE transactions
-                SET istem_synced = FALSE, istem_sync_attempts = istem_sync_attempts + 1,
-                    failure_reason = $1
-                WHERE transaction_id = $2
-                """,
-                str(exc), txn_id,
-            )
 
-    @staticmethod
     async def _log_audit(
+        self,
         conn: asyncpg.Connection,
         txn_id: UUID,
         fbr_number: str,
@@ -504,13 +541,13 @@ class PaymentOrchestrator:
         actor_id: str,
         metadata: dict[str, Any],
     ) -> None:
-        await conn.execute(
-            """
-            INSERT INTO audit_logs (
-                transaction_id, fbr_number, previous_status, new_status,
-                actor_role, actor_id, metadata
-            ) VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb)
-            """,
-            txn_id, fbr_number, prev_status.value if prev_status else None,
-            new_status.value, actor_role, actor_id, json.dumps(metadata, default=str),
+        await self.repo.append_audit_log(
+            conn,
+            transaction_id=txn_id,
+            fbr_number=fbr_number,
+            previous_status=prev_status,
+            new_status=new_status,
+            actor_role=actor_role,
+            actor_id=actor_id,
+            metadata=metadata,
         )

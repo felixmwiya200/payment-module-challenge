@@ -1,19 +1,23 @@
-import asyncio
+﻿import asyncio
 from contextlib import asynccontextmanager, suppress
 from typing import Any
 from uuid import UUID
 import asyncpg
 from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from app.adapters.registry import build_adapter_registry
+from app.adapters.registry import AdapterRegistry
+from app.core.models import ReadinessReport
 from app.config import Settings, get_settings
-from app.core.orchestrator import PaymentOrchestrator
-from app.core.state_machine import (
-    InvalidStateTransitionError,
-    OfflinePaymentMethod,
-    PaymentMode,
+from app.core.exceptions import (
+    GatewayVerificationError,
+    ResourceNotFoundError,
+    ValidationDomainError,
+    register_exception_handlers,
 )
+from app.core.orchestrator import PaymentOrchestrator
+from app.core.state_machine import OfflinePaymentMethod, PaymentMode
 from app.istem_client.client import IStemSandboxClient
 from app.reconciliation.worker import ReconciliationWorker
 from app.security.rbac import ActorIdentity, require_role, resolve_actor_identity
@@ -81,7 +85,7 @@ async def lifespan(app: FastAPI):
     settings = get_settings()
     pool = await asyncpg.create_pool(dsn=settings.database_url, min_size=2, max_size=10)
     adapter_cfg = settings.load_adapter_config()
-    adapters = build_adapter_registry(
+    registry = AdapterRegistry.from_config(
         config=adapter_cfg,
         db_pool=pool,
         webhook_secret=settings.gateway_webhook_secret,
@@ -90,6 +94,8 @@ async def lifespan(app: FastAPI):
         gateway_api_key=settings.gateway_api_key,
         gateway_api_secret=settings.gateway_api_secret,
     )
+    adapters = registry.as_dict()
+    app.state.adapter_registry = registry
     istem_client = IStemSandboxClient(
         base_url=settings.istem_base_url,
         username=settings.istem_api_username,
@@ -127,12 +133,38 @@ app = FastAPI(
     description="Configurable payment middleware for I-STEM Facility Booking Records (FBR).",
     lifespan=lifespan,
 )
+register_exception_handlers(app)
 app.include_router(ui_router)
 
 
 @app.get("/health", tags=["System"])
 async def health() -> dict[str, str]:
     return {"status": "ok", "spec_version": "1.0"}
+
+
+@app.get("/health/ready", tags=["System"], response_model=ReadinessReport)
+async def readiness(request: Request) -> JSONResponse:
+    db_ok = False
+    pool = getattr(request.app.state, "db_pool", None)
+    if pool is not None:
+        try:
+            async with pool.acquire() as conn:
+                await conn.fetchval("SELECT 1")
+            db_ok = True
+        except Exception:
+            db_ok = False
+
+    registry = getattr(request.app.state, "adapter_registry", None)
+    if registry is None:
+        orch = getattr(request.app.state, "orchestrator", None)
+        registry = getattr(orch, "registry", None) or AdapterRegistry(getattr(orch, "adapters", {}))
+
+    report = ReadinessReport(
+        status="ok" if db_ok else "degraded",
+        database_connected=db_ok,
+        adapters=registry.diagnostics(),
+    )
+    return JSONResponse(status_code=200 if db_ok else 503, content=report.model_dump(mode="json"))
 
 
 @app.post("/api/v1/fbr/ingest", tags=["FBR"])
@@ -152,11 +184,8 @@ async def ingest_fbr(
         x_api_key=x_api_key,
         authorization=authorization,
     )
-    try:
-        fbr = await request.app.state.orchestrator.ingest_fbr(raw_fbr)
-        return {"status": "INGESTED", "fbr_number": fbr.fbr_number, "total_payable": str(fbr.total_payable)}
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    fbr = await request.app.state.orchestrator.ingest_fbr(raw_fbr)
+    return {"status": "INGESTED", "fbr_number": fbr.fbr_number, "total_payable": str(fbr.total_payable)}
 
 
 @app.get("/api/v1/fbr/{fbr_number}", tags=["FBR"])
@@ -179,7 +208,7 @@ async def get_fbr_status(
     async with request.app.state.db_pool.acquire() as conn:
         fbr_row = await conn.fetchrow("SELECT * FROM fbr_records WHERE fbr_number = $1", fbr_number)
         if not fbr_row:
-            raise HTTPException(status_code=404, detail=f"FBR {fbr_number} not found")
+            raise ResourceNotFoundError(f"FBR {fbr_number} not found")
         txn_rows = await conn.fetch(
             "SELECT * FROM transactions WHERE fbr_number = $1 ORDER BY created_at DESC",
             fbr_number,
@@ -204,18 +233,15 @@ async def initiate_payment(
         x_api_key=x_api_key,
         authorization=authorization,
     )
-    try:
-        return await request.app.state.orchestrator.initiate_payment(
-            fbr_number=body.fbr_number,
-            adapter_name=body.adapter_name,
-            payment_mode=body.payment_mode,
-            payment_method=body.payment_method,
-            idempotency_key=body.idempotency_key,
-            actor_id=identity.actor_id,
-            metadata=body.metadata,
-        )
-    except (ValueError, InvalidStateTransitionError) as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return await request.app.state.orchestrator.initiate_payment(
+        fbr_number=body.fbr_number,
+        adapter_name=body.adapter_name,
+        payment_mode=body.payment_mode,
+        payment_method=body.payment_method,
+        idempotency_key=body.idempotency_key,
+        actor_id=identity.actor_id,
+        metadata=body.metadata,
+    )
 
 
 @app.get("/api/v1/transactions/{transaction_id}", tags=["Payments"])
@@ -238,7 +264,7 @@ async def get_transaction(
     async with request.app.state.db_pool.acquire() as conn:
         row = await conn.fetchrow("SELECT * FROM transactions WHERE transaction_id = $1", transaction_id)
         if not row:
-            raise HTTPException(status_code=404, detail=f"Transaction {transaction_id} not found")
+            raise ResourceNotFoundError(f"Transaction {transaction_id} not found")
         return dict(row)
 
 
@@ -264,7 +290,7 @@ async def get_transaction_audit(
             "SELECT 1 FROM transactions WHERE transaction_id = $1", transaction_id
         )
         if not exists:
-            raise HTTPException(status_code=404, detail=f"Transaction {transaction_id} not found")
+            raise ResourceNotFoundError(f"Transaction {transaction_id} not found")
         rows = await conn.fetch(
             "SELECT * FROM audit_logs WHERE transaction_id = $1 ORDER BY created_at ASC",
             transaction_id,
@@ -285,11 +311,11 @@ async def gateway_webhook(
 
     adapter = request.app.state.orchestrator.adapters.get(adapter_name)
     if not adapter:
-        raise HTTPException(status_code=400, detail=f"Unknown adapter: {adapter_name}")
+        raise ValidationDomainError(f"Unknown adapter: {adapter_name}")
 
     cb = await adapter.verify_callback(headers, raw_body)
     if not cb.is_valid:
-        raise HTTPException(status_code=401, detail="Invalid gateway webhook signature")
+        raise GatewayVerificationError("Invalid gateway webhook signature")
 
     is_new = await request.app.state.replay_guard.check_and_record(
         event_id=x_event_id, source=adapter_name, timestamp_header=x_timestamp
@@ -297,14 +323,12 @@ async def gateway_webhook(
     if not is_new:
         return {"status": "DUPLICATE_IGNORED", "event_id": x_event_id}
 
-    try:
-        return await request.app.state.orchestrator.process_gateway_webhook(
-            adapter_name=adapter_name, headers=headers, raw_body=raw_body
-        )
-    except PermissionError as exc:
-        raise HTTPException(status_code=401, detail=str(exc)) from exc
-    except (ValueError, InvalidStateTransitionError) as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return await request.app.state.orchestrator.process_gateway_webhook(
+        adapter_name=adapter_name,
+        headers=headers,
+        raw_body=raw_body,
+        verified_callback=cb,
+    )
 
 
 @app.get("/api/v1/offline/pending", tags=["Maker-Checker"])
@@ -349,17 +373,12 @@ async def verify_offline(
         authorization=authorization,
         require_explicit_actor_headers=True,
     )
-    try:
-        return await request.app.state.orchestrator.verify_offline_transaction(
-            transaction_id=transaction_id,
-            checker_id=identity.actor_id,
-            approved=body.approved,
-            remarks=body.remarks,
-        )
-    except PermissionError as exc:
-        raise HTTPException(status_code=403, detail=str(exc)) from exc
-    except (ValueError, InvalidStateTransitionError) as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return await request.app.state.orchestrator.verify_offline_transaction(
+        transaction_id=transaction_id,
+        checker_id=identity.actor_id,
+        approved=body.approved,
+        remarks=body.remarks,
+    )
 
 
 @app.post("/api/v1/transactions/{transaction_id}/refund", tags=["Reconciliation"])
@@ -381,12 +400,9 @@ async def refund_transaction(
         authorization=authorization,
         require_explicit_actor_headers=True,
     )
-    try:
-        return await request.app.state.orchestrator.refund_transaction(
-            transaction_id=transaction_id, actor_id=identity.actor_id, reason=body.reason
-        )
-    except (ValueError, InvalidStateTransitionError) as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return await request.app.state.orchestrator.refund_transaction(
+        transaction_id=transaction_id, actor_id=identity.actor_id, reason=body.reason
+    )
 
 
 @app.post("/api/v1/reconcile", tags=["Reconciliation"])

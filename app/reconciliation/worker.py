@@ -1,11 +1,12 @@
-import asyncio
-from decimal import Decimal
+﻿import asyncio
 import logging
 from typing import Any
 import asyncpg
 
+from app.core.models import CallbackSyncRequest
 from app.core.orchestrator import PaymentOrchestrator
 from app.core.state_machine import PaymentMode, TransactionStatus, validate_transition
+from app.db.repository import TransactionRepository
 
 logger = logging.getLogger(__name__)
 
@@ -18,17 +19,19 @@ class ReconciliationWorker:
         db_pool: asyncpg.Pool,
         orchestrator: PaymentOrchestrator,
         max_sync_attempts: int = 10,
+        repository: TransactionRepository | None = None,
     ) -> None:
         self.db_pool = db_pool
         self.orchestrator = orchestrator
         self.max_sync_attempts = max_sync_attempts
+        self.repo = repository or TransactionRepository()
 
     async def reconcile_all(self) -> dict[str, Any]:
         gateway_checked = 0
         callbacks_retried = 0
 
         async with self.db_pool.acquire() as conn:
-            pending_rows = await conn.fetch("SELECT * FROM transactions WHERE status = 'PENDING_GATEWAY'")
+            pending_rows = await self.repo.list_by_status(conn, TransactionStatus.PENDING_GATEWAY)
             for row in pending_rows:
                 adapter = self.orchestrator.adapters.get(row["adapter_name"])
                 if not adapter:
@@ -40,37 +43,28 @@ class ReconciliationWorker:
                     validate_transition(
                         TransactionStatus.PENDING_GATEWAY, live_status, PaymentMode(row["payment_mode"])
                     )
-                    await conn.execute(
-                        """
-                        UPDATE transactions
-                        SET status = $1, istem_synced = FALSE,
-                            status_updated_by = 'reconciliation_worker', updated_at = NOW()
-                        WHERE transaction_id = $2
-                        """,
-                        live_status.value, row["transaction_id"],
+                    await self.repo.update_polled_gateway_status(
+                        conn,
+                        row["transaction_id"],
+                        live_status,
+                        updated_by="reconciliation_worker",
                     )
-                    await self.orchestrator._sync_callback_only(
-                        conn, row["transaction_id"], row["fbr_number"], row["booking_ref"],
-                        row["trans_ref_id"], Decimal(str(row["amount_paid"])),
-                        live_status, row["fund_ref_no"] or row["trans_ref_id"],
-                        "reconciliation_worker", row["transaction_date"],
+                    await self.orchestrator.sync_transaction_callback(
+                        conn,
+                        CallbackSyncRequest.from_record(
+                            row,
+                            status=live_status,
+                            updated_by="reconciliation_worker",
+                        ),
                     )
 
-            unsynced_rows = await conn.fetch(
-                """
-                SELECT * FROM transactions
-                WHERE istem_synced = FALSE
-                  AND istem_sync_attempts < $1
-                  AND status IN ('PENDING_GATEWAY', 'PENDING_VERIFICATION', 'SUCCESS', 'FAILED', 'CANCELLED')
-                """,
-                self.max_sync_attempts,
+            unsynced_rows = await self.repo.list_unsynced_callbacks(
+                conn, max_attempts=self.max_sync_attempts
             )
             for row in unsynced_rows:
-                await self.orchestrator._sync_callback_only(
-                    conn, row["transaction_id"], row["fbr_number"], row["booking_ref"],
-                    row["trans_ref_id"], Decimal(str(row["amount_paid"])),
-                    TransactionStatus(row["status"]), row["fund_ref_no"] or row["trans_ref_id"],
-                    row["status_updated_by"], row["transaction_date"],
+                await self.orchestrator.sync_transaction_callback(
+                    conn,
+                    CallbackSyncRequest.from_record(row),
                 )
                 callbacks_retried += 1
 
