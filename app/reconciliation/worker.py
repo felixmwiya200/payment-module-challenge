@@ -76,18 +76,9 @@ class ReconciliationWorker:
     async def get_exceptions(self) -> dict[str, Any]:
         """Return stuck gateway/offline transactions and exhausted callback retries."""
         async with self.db_pool.acquire() as conn:
-            stuck_rows = await conn.fetch(
-                """
-                SELECT transaction_id, trans_ref_id, fbr_number, status, adapter_name,
-                       istem_synced, istem_sync_attempts, failure_reason, updated_at
-                FROM transactions
-                WHERE status IN ('PENDING_GATEWAY', 'PENDING_VERIFICATION')
-                   OR (istem_synced = FALSE AND istem_sync_attempts >= $1)
-                ORDER BY updated_at ASC
-                """,
-                self.max_sync_attempts,
+            items = await self.repo.list_reconciliation_exceptions(
+                conn, max_attempts=self.max_sync_attempts
             )
-        items = [dict(r) for r in stuck_rows]
         dead_letter_count = sum(
             1 for r in items if not r["istem_synced"] and r["istem_sync_attempts"] >= self.max_sync_attempts
         )
