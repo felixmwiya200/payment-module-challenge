@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from app.adapters.registry import AdapterRegistry
 from app.core.models import ReadinessReport
+from app.core.resilience import CircuitBreakerRegistry
 from app.config import Settings, get_settings
 from app.db.ledger import FinancialLedgerService, TrialBalanceReport
 from app.core.exceptions import (
@@ -105,6 +106,7 @@ async def lifespan(app: FastAPI):
     app.state.settings = settings
     app.state.db_pool = pool
     app.state.ledger = FinancialLedgerService()
+    app.state.circuits = CircuitBreakerRegistry()
     app.state.orchestrator = PaymentOrchestrator(
         db_pool=pool, istem_client=istem_client, adapters=adapters, dry_run=settings.istem_dry_run
     )
@@ -161,11 +163,19 @@ async def readiness(request: Request) -> JSONResponse:
         orch = getattr(request.app.state, "orchestrator", None)
         registry = getattr(orch, "registry", None) or AdapterRegistry(getattr(orch, "adapters", {}))
 
-    report = ReadinessReport(
+    circuits = getattr(request.app.state, "circuits", None)
+    if circuits is None:
+        orch = getattr(request.app.state, "orchestrator", None)
+        circuits = getattr(orch, "circuits", None) or CircuitBreakerRegistry()
+
+    payload = report = ReadinessReport(
         status="ok" if db_ok else "degraded",
         database_connected=db_ok,
         adapters=registry.diagnostics(),
     )
+    body = payload.model_dump(mode="json")
+    body["circuits"] = circuits.diagnostics()
+    return JSONResponse(status_code=200 if db_ok else 503, content=body)
     return JSONResponse(status_code=200 if db_ok else 503, content=report.model_dump(mode="json"))
 
 
@@ -464,3 +474,23 @@ async def get_ledger_trial_balance(
     ledger = getattr(request.app.state, "ledger", None) or FinancialLedgerService()
     async with request.app.state.db_pool.acquire() as conn:
         return await ledger.get_trial_balance(conn)
+
+
+@app.get("/api/v1/resilience/circuits", tags=["System"])
+async def list_circuit_breakers(
+    request: Request,
+    x_actor_id: str | None = Header(default="admin.sandbox"),
+    x_actor_role: str | None = Header(default="ADMIN"),
+    x_api_key: str | None = Header(default=None),
+    authorization: str | None = Header(default=None),
+) -> dict[str, list[dict[str, object]]]:
+    _authorize_request(
+        request,
+        allowed_roles={"ADMIN", "CHECKER"},
+        x_actor_id=x_actor_id,
+        x_actor_role=x_actor_role,
+        x_api_key=x_api_key,
+        authorization=authorization,
+    )
+    reg = getattr(request.app.state, "circuits", None) or CircuitBreakerRegistry()
+    return {"circuits": reg.diagnostics()}

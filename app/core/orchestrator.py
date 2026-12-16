@@ -12,6 +12,7 @@ from app.adapters.grant_ledger import GrantLedgerAdapter
 from app.adapters.registry import AdapterRegistry
 from app.core.models import CallbackSyncRequest
 from app.db.repository import TransactionRepository
+from app.db.ledger import FinancialLedgerService
 from app.core.state_machine import (
     OfflinePaymentMethod,
     PaymentMode,
@@ -49,6 +50,7 @@ class PaymentOrchestrator:
             self.registry = AdapterRegistry(adapters)
             self.adapters = adapters
         self.dry_run = dry_run
+        self.ledger = FinancialLedgerService()
         self.repo = repository or TransactionRepository()
 
     async def ingest_fbr(self, raw_fbr: dict[str, Any]) -> IStemFBRPayload:
@@ -203,7 +205,8 @@ class PaymentOrchestrator:
                 )
 
         if not isinstance(adapter, GrantLedgerAdapter):
-            adapter_res = await adapter.initiate_payment(init_req)
+            breaker = self.circuits.get_or_create(f"adapter:{adapter_name}")
+            adapter_res = await breaker.call(lambda: adapter.initiate_payment(init_req))
             validate_transition(TransactionStatus.INITIATED, adapter_res.status, payment_mode)
 
         async with self.db_pool.acquire() as conn:
@@ -494,7 +497,8 @@ class PaymentOrchestrator:
         )
         try:
             if not self.dry_run:
-                await self.istem_client.send_payment_callback(payload)
+                cb = self.circuits.get_or_create("istem_callback")
+                await cb.call(lambda: self.istem_client.send_payment_callback(payload))
             await self.repo.mark_callback_synced(conn, sync_req.transaction_id)
             return True
         except Exception as exc:
