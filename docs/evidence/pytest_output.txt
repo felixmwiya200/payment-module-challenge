@@ -1,0 +1,84 @@
+﻿============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-9.1.1, pluggy-1.6.0 -- C:\Users\Dell\AppData\Local\Programs\Python\Python312\python.exe
+cachedir: .pytest_cache
+rootdir: C:\Users\Dell\Documents\I-STEM Code Exchange
+configfile: pyproject.toml
+testpaths: tests
+plugins: anyio-4.15.1, asyncio-1.5.0, cov-7.1.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collecting ... collected 43 items
+
+tests/test_istem_client.py::test_fbr_validation_accepts_valid_v1_payload PASSED [  2%]
+tests/test_istem_client.py::test_fbr_validation_rejects_cancelled_or_mismatched_tax PASSED [  4%]
+tests/test_istem_client.py::test_save_payment_details_serialization PASSED [  6%]
+tests/test_istem_client.py::test_istem_client_auth_token_header_and_form_callback PASSED [  9%]
+tests/test_maker_checker_routes.py::test_maker_checker_pending_verify_and_refund_routes PASSED [ 11%]
+tests/test_maker_checker_routes.py::test_grant_ledger_rejection_restores_available_balance PASSED [ 13%]
+tests/test_maker_checker_routes.py::test_online_gateway_http_api_orders_status_and_refunds PASSED [ 16%]
+tests/test_maker_checker_routes.py::test_auth_modes_api_key_and_hmac_token PASSED [ 18%]
+tests/test_maker_checker_routes.py::test_reconciliation_retry_cap_and_exceptions_endpoint PASSED [ 20%]
+tests/test_maker_checker_routes.py::test_istem_client_fetch_fbr PASSED   [ 23%]
+tests/test_reconciliation_and_replay.py::test_replay_guard_timestamp_accepts_supported_formats_and_window_bounds PASSED [ 25%]
+tests/test_reconciliation_and_replay.py::test_replay_guard_timestamp_rejects_malformed_stale_and_future_headers[-400] PASSED [ 27%]
+tests/test_reconciliation_and_replay.py::test_replay_guard_timestamp_rejects_malformed_stale_and_future_headers[not-a-timestamp-400] PASSED [ 30%]
+tests/test_reconciliation_and_replay.py::test_replay_guard_timestamp_rejects_malformed_stale_and_future_headers[-100-400] PASSED [ 32%]
+tests/test_reconciliation_and_replay.py::test_replay_guard_timestamp_rejects_malformed_stale_and_future_headers[1700000000.5-400] PASSED [ 34%]
+tests/test_reconciliation_and_replay.py::test_replay_guard_timestamp_rejects_malformed_stale_and_future_headers[-305-401] PASSED [ 37%]
+tests/test_reconciliation_and_replay.py::test_replay_guard_timestamp_rejects_malformed_stale_and_future_headers[305-401] PASSED [ 39%]
+tests/test_reconciliation_and_replay.py::test_reconcile_endpoint_rejects_non_admin_roles[RESEARCHER] PASSED [ 41%]
+tests/test_reconciliation_and_replay.py::test_reconcile_endpoint_rejects_non_admin_roles[MAKER] PASSED [ 44%]
+tests/test_reconciliation_and_replay.py::test_reconcile_endpoint_rejects_non_admin_roles[CHECKER] PASSED [ 46%]
+tests/test_reconciliation_and_replay.py::test_reconcile_endpoint_rejects_non_admin_roles[GUEST] PASSED [ 48%]
+tests/test_reconciliation_and_replay.py::test_webhook_requires_event_id_and_timestamp_headers[headers0] PASSED [ 51%]
+tests/test_reconciliation_and_replay.py::test_webhook_requires_event_id_and_timestamp_headers[headers1] PASSED [ 53%]
+tests/test_reconciliation_and_replay.py::test_replay_guard_postgres_deduplication_and_stale_rejection SKIPPED [ 55%]
+tests/test_reconciliation_and_replay.py::test_webhook_replay_protection_end_to_end SKIPPED [ 58%]
+tests/test_reconciliation_and_replay.py::test_webhook_invalid_hmac_does_not_consume_event_id_regression SKIPPED [ 60%]
+tests/test_reconciliation_and_replay.py::test_reconcile_empty_db_returns_zero_counts SKIPPED [ 62%]
+tests/test_reconciliation_and_replay.py::test_reconcile_polls_pending_gateway_and_validates_transitions SKIPPED [ 65%]
+tests/test_reconciliation_and_replay.py::test_reconcile_settled_gateway_syncs_success_callback_to_istem SKIPPED [ 67%]
+tests/test_reconciliation_and_replay.py::test_reconcile_retries_unsynced_callbacks_and_handles_failures SKIPPED [ 69%]
+tests/test_reconciliation_and_replay.py::test_reconcile_endpoint_executes_for_admin_role SKIPPED [ 72%]
+tests/test_security_and_grant.py::test_rbac_enforcement PASSED           [ 74%]
+tests/test_security_and_grant.py::test_replay_guard_timestamp_window PASSED [ 76%]
+tests/test_security_and_grant.py::test_grant_ledger_atomic_debit_and_insufficient_balance PASSED [ 79%]
+tests/test_state_machine.py::test_valid_gateway_transitions PASSED       [ 81%]
+tests/test_state_machine.py::test_offline_requires_maker_checker_before_success PASSED [ 83%]
+tests/test_state_machine.py::test_terminal_states_block_further_transitions PASSED [ 86%]
+tests/test_state_machine.py::test_istem_callback_status_mapping PASSED   [ 88%]
+tests/test_state_machine_and_adapters.py::test_offline_requires_checker_verification_before_success PASSED [ 90%]
+tests/test_state_machine_and_adapters.py::test_illegal_terminal_transition_rejected PASSED [ 93%]
+tests/test_state_machine_and_adapters.py::test_istem_callback_status_mapping PASSED [ 95%]
+tests/test_state_machine_and_adapters.py::test_online_gateway_webhook_hmac_verification PASSED [ 97%]
+tests/test_state_machine_and_adapters.py::test_offline_bank_adapter_queues_for_verification PASSED [100%]
+
+=============================== tests coverage ================================
+______________ coverage: platform win32, python 3.12.10-final-0 _______________
+
+Name                             Stmts   Miss  Cover   Missing
+--------------------------------------------------------------
+app\__init__.py                      0      0   100%
+app\adapters\__init__.py             0      0   100%
+app\adapters\base.py                60      0   100%
+app\adapters\grant_ledger.py        54     18    67%   41, 54, 119, 128, 131-138, 144-158, 165-167
+app\adapters\offline_bank.py        23      4    83%   35, 39, 55, 58
+app\adapters\online_gateway.py      76      8    89%   100, 125-127, 170, 175, 197, 208
+app\adapters\registry.py            16      9    44%   19-42
+app\config.py                       44     13    70%   13-19, 43-48
+app\core\__init__.py                 0      0   100%
+app\core\models.py                  50     50     0%   1-61
+app\core\orchestrator.py           171     44    74%   87, 91, 99-123, 127, 232-276, 288, 305, 353, 370-383, 457, 484-486
+app\core\state_machine.py           35      0   100%
+app\istem_client\__init__.py         0      0   100%
+app\istem_client\client.py          58      3    95%   45, 51, 93
+app\istem_client\mapper.py          82      1    99%   52
+app\main.py                        153     50    67%   80-119, 132, 155-156, 179, 214-215, 238, 264, 279-304, 358-359, 385-386
+app\reconciliation\__init__.py       0      0   100%
+app\reconciliation\worker.py        49     20    59%   33-52, 69-75, 109-116
+app\security\__init__.py             0      0   100%
+app\security\rbac.py                57      8    86%   40, 46, 71, 79-80, 92, 94, 98
+app\security\replay_guard.py        25      4    84%   35-48
+app\security\signatures.py          10      1    90%   11
+--------------------------------------------------------------
+TOTAL                              963    233    76%
+======================== 35 passed, 8 skipped in 3.41s ========================
