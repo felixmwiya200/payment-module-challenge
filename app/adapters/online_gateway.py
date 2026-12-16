@@ -69,12 +69,14 @@ class OnlineGatewayAdapter(BasePaymentAdapter):
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
         auth = httpx.BasicAuth(self.api_key, self.api_secret) if self.api_key and self.api_secret else None
-        return httpx.AsyncClient(
-            timeout=self.timeout_seconds,
-            headers=headers,
-            auth=auth,
-            transport=self._transport,
-        )
+        client_kwargs: dict[str, Any] = {
+            "timeout": self.timeout_seconds,
+            "headers": headers,
+            "auth": auth,
+        }
+        if self._transport is not None:
+            client_kwargs["transport"] = self._transport
+        return httpx.AsyncClient(**client_kwargs)
 
     async def initiate_payment(
         self, request: PaymentInitiationRequest

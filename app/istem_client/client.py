@@ -60,7 +60,10 @@ class IStemSandboxClient:
         json_body: dict[str, Any] | None = None,
         form_data: dict[str, str] | None = None,
     ) -> dict[str, Any]:
-        async with httpx.AsyncClient(timeout=self.timeout, transport=self._transport) as client:
+        client_kwargs: dict[str, Any] = {"timeout": self.timeout}
+        if self._transport is not None:
+            client_kwargs["transport"] = self._transport
+        async with httpx.AsyncClient(**client_kwargs) as client:
             if not self._jwt_token:
                 await self.authenticate(client)
 
