@@ -12,6 +12,7 @@ from app.core.models import ReadinessReport
 from app.core.resilience import CircuitBreakerRegistry
 from app.config import Settings, get_settings
 from app.db.ledger import FinancialLedgerService, TrialBalanceReport
+from app.ui.receipt import ReceiptService, receipt_router
 from app.db.outbox import OutboxStats, TransactionalOutboxService
 from app.core.exceptions import (
     GatewayVerificationError,
@@ -545,3 +546,5 @@ async def replay_dead_letter_event(
     if not requeued:
         raise HTTPException(status_code=404, detail="Dead-letter outbox event not found")
     return {"outbox_id": outbox_id, "status": "PENDING"}
+
+app.include_router(receipt_router)
