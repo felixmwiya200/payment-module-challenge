@@ -730,7 +730,10 @@ async def test_payment_console_ui_endpoint() -> None:
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://test"
     ) as client:
+        root_resp = await client.get("/", follow_redirects=False)
         resp = await client.get("/ui")
+    assert root_resp.status_code == 307
+    assert root_resp.headers["location"] == "/ui"
     assert resp.status_code == 200
     assert "I-STEM Payment Integration Console" in resp.text
     assert "/api/v1/offline/pending" in resp.text

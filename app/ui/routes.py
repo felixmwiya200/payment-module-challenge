@@ -1,5 +1,5 @@
 from fastapi import APIRouter
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 
 router = APIRouter(tags=["UI"])
 
@@ -486,6 +486,12 @@ _HTML_PAGE = """<!DOCTYPE html>
 </body>
 </html>
 """
+
+
+@router.get("/", include_in_schema=False)
+async def root_redirect() -> RedirectResponse:
+    """Redirect bare root requests to the payment console UI."""
+    return RedirectResponse(url="/ui")
 
 
 @router.get("/ui", response_class=HTMLResponse)
