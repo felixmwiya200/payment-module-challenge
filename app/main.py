@@ -1,4 +1,4 @@
-﻿import asyncio
+import asyncio
 from contextlib import asynccontextmanager, suppress
 from typing import Any
 from uuid import UUID
@@ -12,6 +12,7 @@ from app.core.models import ReadinessReport
 from app.core.resilience import CircuitBreakerRegistry
 from app.config import Settings, get_settings
 from app.db.ledger import FinancialLedgerService, TrialBalanceReport
+from app.ui.simulator import DemoEventBus, simulator_router
 from app.reconciliation.settlement_engine import settlement_router
 from app.ui.receipt import ReceiptService, receipt_router
 from app.db.outbox import OutboxStats, TransactionalOutboxService
@@ -551,3 +552,5 @@ async def replay_dead_letter_event(
 app.include_router(receipt_router)
 
 app.include_router(settlement_router)
+
+app.include_router(simulator_router)

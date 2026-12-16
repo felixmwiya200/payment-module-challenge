@@ -1,4 +1,4 @@
-﻿from contextvars import ContextVar
+from contextvars import ContextVar
 import logging
 import re
 from typing import Any

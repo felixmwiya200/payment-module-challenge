@@ -1,4 +1,4 @@
-﻿from decimal import Decimal
+from decimal import Decimal
 import json
 import uuid
 import pytest

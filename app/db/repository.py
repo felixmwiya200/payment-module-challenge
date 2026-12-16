@@ -1,4 +1,4 @@
-﻿from decimal import Decimal
+from decimal import Decimal
 import json
 from typing import Any
 from uuid import UUID

@@ -1,4 +1,4 @@
-﻿import pytest
+import pytest
 from app.core.state_machine import (
     IStemCallbackStatus,
     InvalidStateTransitionError,

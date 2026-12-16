@@ -1,4 +1,4 @@
-﻿import random
+import random
 import pytest
 
 from app.core.resilience import (

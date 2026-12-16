@@ -1,4 +1,4 @@
-﻿from datetime import datetime, timezone
+from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Any
 from pydantic import BaseModel, Field, field_validator

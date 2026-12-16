@@ -1,4 +1,4 @@
-﻿from typing import Any
+from typing import Any
 import asyncpg
 
 from app.adapters.base import BasePaymentAdapter
