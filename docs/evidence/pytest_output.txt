@@ -6,72 +6,73 @@ configfile: pyproject.toml
 testpaths: tests
 plugins: anyio-4.15.1, asyncio-1.5.0, cov-7.1.0
 asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
-collecting ... collected 66 items
+collecting ... collected 67 items
 
 tests/test_istem_client.py::test_fbr_validation_accepts_valid_v1_payload PASSED [  1%]
-tests/test_istem_client.py::test_fbr_validation_rejects_cancelled_or_mismatched_tax PASSED [  3%]
+tests/test_istem_client.py::test_fbr_validation_rejects_cancelled_or_mismatched_tax PASSED [  2%]
 tests/test_istem_client.py::test_save_payment_details_serialization PASSED [  4%]
-tests/test_istem_client.py::test_istem_client_auth_token_header_and_form_callback PASSED [  6%]
+tests/test_istem_client.py::test_istem_client_auth_token_header_and_form_callback PASSED [  5%]
 tests/test_maker_checker_routes.py::test_maker_checker_pending_verify_and_refund_routes PASSED [  7%]
-tests/test_maker_checker_routes.py::test_grant_ledger_rejection_restores_available_balance PASSED [  9%]
+tests/test_maker_checker_routes.py::test_grant_ledger_rejection_restores_available_balance PASSED [  8%]
 tests/test_maker_checker_routes.py::test_online_gateway_http_api_orders_status_and_refunds PASSED [ 10%]
-tests/test_maker_checker_routes.py::test_auth_modes_api_key_and_hmac_token PASSED [ 12%]
+tests/test_maker_checker_routes.py::test_auth_modes_api_key_and_hmac_token PASSED [ 11%]
 tests/test_maker_checker_routes.py::test_reconciliation_retry_cap_and_exceptions_endpoint PASSED [ 13%]
-tests/test_maker_checker_routes.py::test_istem_client_fetch_fbr PASSED   [ 15%]
-tests/test_reconciliation_and_replay.py::test_replay_guard_timestamp_accepts_supported_formats_and_window_bounds PASSED [ 16%]
-tests/test_reconciliation_and_replay.py::test_replay_guard_timestamp_rejects_malformed_stale_and_future_headers[-400] PASSED [ 18%]
-tests/test_reconciliation_and_replay.py::test_replay_guard_timestamp_rejects_malformed_stale_and_future_headers[not-a-timestamp-400] PASSED [ 19%]
-tests/test_reconciliation_and_replay.py::test_replay_guard_timestamp_rejects_malformed_stale_and_future_headers[-100-400] PASSED [ 21%]
-tests/test_reconciliation_and_replay.py::test_replay_guard_timestamp_rejects_malformed_stale_and_future_headers[1700000000.5-400] PASSED [ 22%]
-tests/test_reconciliation_and_replay.py::test_replay_guard_timestamp_rejects_malformed_stale_and_future_headers[-305-401] PASSED [ 24%]
-tests/test_reconciliation_and_replay.py::test_replay_guard_timestamp_rejects_malformed_stale_and_future_headers[305-401] PASSED [ 25%]
-tests/test_reconciliation_and_replay.py::test_reconcile_endpoint_rejects_non_admin_roles[RESEARCHER] PASSED [ 27%]
-tests/test_reconciliation_and_replay.py::test_reconcile_endpoint_rejects_non_admin_roles[MAKER] PASSED [ 28%]
-tests/test_reconciliation_and_replay.py::test_reconcile_endpoint_rejects_non_admin_roles[CHECKER] PASSED [ 30%]
-tests/test_reconciliation_and_replay.py::test_reconcile_endpoint_rejects_non_admin_roles[GUEST] PASSED [ 31%]
-tests/test_reconciliation_and_replay.py::test_webhook_requires_event_id_and_timestamp_headers[headers0] PASSED [ 33%]
-tests/test_reconciliation_and_replay.py::test_webhook_requires_event_id_and_timestamp_headers[headers1] PASSED [ 34%]
-tests/test_reconciliation_and_replay.py::test_replay_guard_postgres_deduplication_and_stale_rejection SKIPPED [ 36%]
-tests/test_reconciliation_and_replay.py::test_webhook_replay_protection_end_to_end SKIPPED [ 37%]
-tests/test_reconciliation_and_replay.py::test_webhook_invalid_hmac_does_not_consume_event_id_regression SKIPPED [ 39%]
-tests/test_reconciliation_and_replay.py::test_reconcile_empty_db_returns_zero_counts SKIPPED [ 40%]
-tests/test_reconciliation_and_replay.py::test_reconcile_polls_pending_gateway_and_validates_transitions SKIPPED [ 42%]
-tests/test_reconciliation_and_replay.py::test_reconcile_settled_gateway_syncs_success_callback_to_istem SKIPPED [ 43%]
-tests/test_reconciliation_and_replay.py::test_reconcile_retries_unsynced_callbacks_and_handles_failures SKIPPED [ 45%]
-tests/test_reconciliation_and_replay.py::test_reconcile_endpoint_executes_for_admin_role SKIPPED [ 46%]
-tests/test_sandpay_patterns.py::test_cross_gateway_status_normalization[razorpay-authorized-payment.authorized-PENDING_GATEWAY] PASSED [ 48%]
+tests/test_maker_checker_routes.py::test_istem_client_fetch_fbr PASSED   [ 14%]
+tests/test_maker_checker_routes.py::test_payment_console_ui_endpoint PASSED [ 16%]
+tests/test_reconciliation_and_replay.py::test_replay_guard_timestamp_accepts_supported_formats_and_window_bounds PASSED [ 17%]
+tests/test_reconciliation_and_replay.py::test_replay_guard_timestamp_rejects_malformed_stale_and_future_headers[-400] PASSED [ 19%]
+tests/test_reconciliation_and_replay.py::test_replay_guard_timestamp_rejects_malformed_stale_and_future_headers[not-a-timestamp-400] PASSED [ 20%]
+tests/test_reconciliation_and_replay.py::test_replay_guard_timestamp_rejects_malformed_stale_and_future_headers[-100-400] PASSED [ 22%]
+tests/test_reconciliation_and_replay.py::test_replay_guard_timestamp_rejects_malformed_stale_and_future_headers[1700000000.5-400] PASSED [ 23%]
+tests/test_reconciliation_and_replay.py::test_replay_guard_timestamp_rejects_malformed_stale_and_future_headers[-305-401] PASSED [ 25%]
+tests/test_reconciliation_and_replay.py::test_replay_guard_timestamp_rejects_malformed_stale_and_future_headers[305-401] PASSED [ 26%]
+tests/test_reconciliation_and_replay.py::test_reconcile_endpoint_rejects_non_admin_roles[RESEARCHER] PASSED [ 28%]
+tests/test_reconciliation_and_replay.py::test_reconcile_endpoint_rejects_non_admin_roles[MAKER] PASSED [ 29%]
+tests/test_reconciliation_and_replay.py::test_reconcile_endpoint_rejects_non_admin_roles[CHECKER] PASSED [ 31%]
+tests/test_reconciliation_and_replay.py::test_reconcile_endpoint_rejects_non_admin_roles[GUEST] PASSED [ 32%]
+tests/test_reconciliation_and_replay.py::test_webhook_requires_event_id_and_timestamp_headers[headers0] PASSED [ 34%]
+tests/test_reconciliation_and_replay.py::test_webhook_requires_event_id_and_timestamp_headers[headers1] PASSED [ 35%]
+tests/test_reconciliation_and_replay.py::test_replay_guard_postgres_deduplication_and_stale_rejection SKIPPED [ 37%]
+tests/test_reconciliation_and_replay.py::test_webhook_replay_protection_end_to_end SKIPPED [ 38%]
+tests/test_reconciliation_and_replay.py::test_webhook_invalid_hmac_does_not_consume_event_id_regression SKIPPED [ 40%]
+tests/test_reconciliation_and_replay.py::test_reconcile_empty_db_returns_zero_counts SKIPPED [ 41%]
+tests/test_reconciliation_and_replay.py::test_reconcile_polls_pending_gateway_and_validates_transitions SKIPPED [ 43%]
+tests/test_reconciliation_and_replay.py::test_reconcile_settled_gateway_syncs_success_callback_to_istem SKIPPED [ 44%]
+tests/test_reconciliation_and_replay.py::test_reconcile_retries_unsynced_callbacks_and_handles_failures SKIPPED [ 46%]
+tests/test_reconciliation_and_replay.py::test_reconcile_endpoint_executes_for_admin_role SKIPPED [ 47%]
+tests/test_sandpay_patterns.py::test_cross_gateway_status_normalization[razorpay-authorized-payment.authorized-PENDING_GATEWAY] PASSED [ 49%]
 tests/test_sandpay_patterns.py::test_cross_gateway_status_normalization[razorpay-captured-payment.captured-SUCCESS] PASSED [ 50%]
-tests/test_sandpay_patterns.py::test_cross_gateway_status_normalization[razorpay-paid-order.paid-SUCCESS] PASSED [ 51%]
+tests/test_sandpay_patterns.py::test_cross_gateway_status_normalization[razorpay-paid-order.paid-SUCCESS] PASSED [ 52%]
 tests/test_sandpay_patterns.py::test_cross_gateway_status_normalization[razorpay-failed-payment.failed-FAILED] PASSED [ 53%]
-tests/test_sandpay_patterns.py::test_cross_gateway_status_normalization[phonepe-COMPLETED-None-SUCCESS] PASSED [ 54%]
+tests/test_sandpay_patterns.py::test_cross_gateway_status_normalization[phonepe-COMPLETED-None-SUCCESS] PASSED [ 55%]
 tests/test_sandpay_patterns.py::test_cross_gateway_status_normalization[phonepe-PENDING-None-PENDING_GATEWAY] PASSED [ 56%]
-tests/test_sandpay_patterns.py::test_cross_gateway_status_normalization[phonepe-FAILED-None-FAILED] PASSED [ 57%]
+tests/test_sandpay_patterns.py::test_cross_gateway_status_normalization[phonepe-FAILED-None-FAILED] PASSED [ 58%]
 tests/test_sandpay_patterns.py::test_cross_gateway_status_normalization[cashfree-PAID-None-SUCCESS] PASSED [ 59%]
-tests/test_sandpay_patterns.py::test_cross_gateway_status_normalization[cashfree-ACTIVE-None-PENDING_GATEWAY] PASSED [ 60%]
+tests/test_sandpay_patterns.py::test_cross_gateway_status_normalization[cashfree-ACTIVE-None-PENDING_GATEWAY] PASSED [ 61%]
 tests/test_sandpay_patterns.py::test_cross_gateway_status_normalization[cashfree-USER_DROPPED-None-CANCELLED] PASSED [ 62%]
-tests/test_sandpay_patterns.py::test_cross_gateway_status_normalization[payu-success-None-SUCCESS] PASSED [ 63%]
+tests/test_sandpay_patterns.py::test_cross_gateway_status_normalization[payu-success-None-SUCCESS] PASSED [ 64%]
 tests/test_sandpay_patterns.py::test_cross_gateway_status_normalization[payu-failure-None-FAILED] PASSED [ 65%]
-tests/test_sandpay_patterns.py::test_cross_gateway_status_normalization[paytm-TXN_SUCCESS-None-SUCCESS] PASSED [ 66%]
+tests/test_sandpay_patterns.py::test_cross_gateway_status_normalization[paytm-TXN_SUCCESS-None-SUCCESS] PASSED [ 67%]
 tests/test_sandpay_patterns.py::test_cross_gateway_status_normalization[paytm-TXN_FAILURE-None-FAILED] PASSED [ 68%]
-tests/test_sandpay_patterns.py::test_cross_gateway_status_normalization[billdesk-0300-None-SUCCESS] PASSED [ 69%]
+tests/test_sandpay_patterns.py::test_cross_gateway_status_normalization[billdesk-0300-None-SUCCESS] PASSED [ 70%]
 tests/test_sandpay_patterns.py::test_cross_gateway_status_normalization[billdesk-0399-None-FAILED] PASSED [ 71%]
-tests/test_sandpay_patterns.py::test_cross_gateway_status_normalization[ccavenue-Successful-None-SUCCESS] PASSED [ 72%]
+tests/test_sandpay_patterns.py::test_cross_gateway_status_normalization[ccavenue-Successful-None-SUCCESS] PASSED [ 73%]
 tests/test_sandpay_patterns.py::test_cross_gateway_status_normalization[ccavenue-Aborted-None-CANCELLED] PASSED [ 74%]
-tests/test_sandpay_patterns.py::test_razorpay_webhook_scheme_and_authorized_stays_pending PASSED [ 75%]
+tests/test_sandpay_patterns.py::test_razorpay_webhook_scheme_and_authorized_stays_pending PASSED [ 76%]
 tests/test_sandpay_patterns.py::test_cashfree_base64_timestamp_webhook_verification PASSED [ 77%]
-tests/test_sandpay_patterns.py::test_phonepe_sha256_auth_webhook_verification PASSED [ 78%]
+tests/test_sandpay_patterns.py::test_phonepe_sha256_auth_webhook_verification PASSED [ 79%]
 tests/test_sandpay_patterns.py::test_sandbox_live_key_guard PASSED       [ 80%]
-tests/test_sandpay_patterns.py::test_url_ssrf_safety_guard PASSED        [ 81%]
+tests/test_sandpay_patterns.py::test_url_ssrf_safety_guard PASSED        [ 82%]
 tests/test_security_and_grant.py::test_rbac_enforcement PASSED           [ 83%]
-tests/test_security_and_grant.py::test_replay_guard_timestamp_window PASSED [ 84%]
+tests/test_security_and_grant.py::test_replay_guard_timestamp_window PASSED [ 85%]
 tests/test_security_and_grant.py::test_grant_ledger_atomic_debit_and_insufficient_balance PASSED [ 86%]
-tests/test_state_machine.py::test_valid_gateway_transitions PASSED       [ 87%]
+tests/test_state_machine.py::test_valid_gateway_transitions PASSED       [ 88%]
 tests/test_state_machine.py::test_offline_requires_maker_checker_before_success PASSED [ 89%]
-tests/test_state_machine.py::test_terminal_states_block_further_transitions PASSED [ 90%]
+tests/test_state_machine.py::test_terminal_states_block_further_transitions PASSED [ 91%]
 tests/test_state_machine.py::test_istem_callback_status_mapping PASSED   [ 92%]
-tests/test_state_machine_and_adapters.py::test_offline_requires_checker_verification_before_success PASSED [ 93%]
+tests/test_state_machine_and_adapters.py::test_offline_requires_checker_verification_before_success PASSED [ 94%]
 tests/test_state_machine_and_adapters.py::test_illegal_terminal_transition_rejected PASSED [ 95%]
-tests/test_state_machine_and_adapters.py::test_istem_callback_status_mapping PASSED [ 96%]
+tests/test_state_machine_and_adapters.py::test_istem_callback_status_mapping PASSED [ 97%]
 tests/test_state_machine_and_adapters.py::test_online_gateway_webhook_hmac_verification PASSED [ 98%]
 tests/test_state_machine_and_adapters.py::test_offline_bank_adapter_queues_for_verification PASSED [100%]
 
@@ -96,7 +97,7 @@ app\core\state_machine.py              35      0   100%
 app\istem_client\__init__.py            0      0   100%
 app\istem_client\client.py             59      3    95%   46, 52, 94
 app\istem_client\mapper.py             82      1    99%   52
-app\main.py                           153     50    67%   80-120, 133, 156-157, 180, 215-216, 239, 265, 280-305, 359-360, 386-387
+app\main.py                           155     50    68%   81-121, 135, 158-159, 182, 217-218, 241, 267, 282-307, 361-362, 388-389
 app\reconciliation\__init__.py          0      0   100%
 app\reconciliation\worker.py           49     20    59%   33-52, 69-75, 109-116
 app\security\__init__.py                0      0   100%
@@ -104,6 +105,8 @@ app\security\guards.py                 37      3    92%   22, 53, 61
 app\security\rbac.py                   57      8    86%   40, 46, 71, 79-80, 92, 94, 98
 app\security\replay_guard.py           25      4    84%   35-48
 app\security\signatures.py             24      3    88%   12, 23, 35
+app\ui\__init__.py                      0      0   100%
+app\ui\routes.py                        7      0   100%
 -----------------------------------------------------------------
-TOTAL                                1079    242    78%
-======================== 58 passed, 8 skipped in 2.88s ========================
+TOTAL                                1088    242    78%
+======================== 59 passed, 8 skipped in 2.46s ========================

@@ -723,3 +723,14 @@ async def test_istem_client_fetch_fbr() -> None:
     fbr = await client.fetch_fbr("9999000123")
     assert fbr.fbr_number == "9999000123"
     assert fbr.total_payable == Decimal("1180.00")
+
+
+@pytest.mark.asyncio
+async def test_payment_console_ui_endpoint() -> None:
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        resp = await client.get("/ui")
+    assert resp.status_code == 200
+    assert "I-STEM Payment Integration Console" in resp.text
+    assert "/api/v1/offline/pending" in resp.text

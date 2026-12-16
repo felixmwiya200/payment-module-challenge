@@ -1,6 +1,16 @@
 # Sandbox Demonstration Walkthrough
 
-## 1. Self-Contained HTTP Demo (`scripts/sandbox_demo.py`)
+## 1. Zero-Database Localhost Web UI (`--serve`)
+
+Start the interactive localhost console without Docker or PostgreSQL:
+
+```bash
+python scripts/sandbox_demo.py --serve
+```
+
+Open `http://127.0.0.1:8000/ui` (or `http://127.0.0.1:8000/docs` for Swagger UI). The server pre-seeds synthetic FBR `9999000123` and grant `DST-MAT-2026` (`5000.00 INR`) so you can test FBR ingestion, `OFFLINE` / `grant_ledger` / `GATEWAY` initiation, Maker-Checker approval and rejection, audit trails, and live grant balance updates directly in the browser.
+
+## 2. Scripted HTTP Demo (`scripts/sandbox_demo.py`)
 
 This demonstration runs the real FastAPI ASGI application over `httpx.AsyncClient` paired with an in-memory relational store and an `httpx.MockTransport` stand-in for the I-STEM Sandbox API v1.0.
 

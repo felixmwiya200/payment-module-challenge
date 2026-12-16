@@ -9,7 +9,9 @@ git clone -b feat/team-payment-module https://github.com/felixmwiya200/payment-m
 cd payment-module-challenge
 pip install -e ".[dev]"
 python scripts/sandbox_demo.py
+python scripts/sandbox_demo.py --serve
 ```
+With `--serve`, open `http://127.0.0.1:8000/ui` for the Maker-Checker browser console or `http://127.0.0.1:8000/docs` for Swagger UI.
 
 ## 2. Docker Compose (Recommended Full Stack)
 

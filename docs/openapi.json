@@ -6,6 +6,28 @@
     "version": "1.0.0"
   },
   "paths": {
+    "/ui": {
+      "get": {
+        "tags": [
+          "UI"
+        ],
+        "summary": "Payment Console Ui",
+        "description": "Serve the built-in HTML Maker-Checker and payment testing console.",
+        "operationId": "payment_console_ui_ui_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": [

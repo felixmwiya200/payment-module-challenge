@@ -18,6 +18,7 @@ from app.istem_client.client import IStemSandboxClient
 from app.reconciliation.worker import ReconciliationWorker
 from app.security.rbac import ActorIdentity, require_role, resolve_actor_identity
 from app.security.replay_guard import ReplayGuard
+from app.ui.routes import router as ui_router
 
 
 class InitiatePaymentBody(BaseModel):
@@ -126,6 +127,7 @@ app = FastAPI(
     description="Configurable payment middleware for I-STEM Facility Booking Records (FBR).",
     lifespan=lifespan,
 )
+app.include_router(ui_router)
 
 
 @app.get("/health", tags=["System"])

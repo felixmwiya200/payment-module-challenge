@@ -12,13 +12,14 @@ Decoupled, adapter-driven payment middleware connecting institutional payment wo
 
 ## Quick Start
 
-### 1. Zero-Database Sandbox Demo
+### 1. Zero-Database Sandbox Demo & Localhost UI
 
-Run the self-contained ASGI and mock I-STEM demonstration without PostgreSQL:
+Run the self-contained ASGI and mock I-STEM demonstration without PostgreSQL or Docker:
 
 ```bash
 pip install -e ".[dev]"
-python scripts/sandbox_demo.py
+python scripts/sandbox_demo.py          # scripted CLI walkthrough
+python scripts/sandbox_demo.py --serve  # interactive UI at http://127.0.0.1:8000/ui and /docs
 ```
 
 ### 2. Full Stack with Docker Compose

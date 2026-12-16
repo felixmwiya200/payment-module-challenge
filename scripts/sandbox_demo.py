@@ -1,6 +1,8 @@
-"""End-to-end HTTP demonstration using the FastAPI ASGI app, mock I-STEM transport, and in-memory store."""
+"""End-to-end HTTP demonstration and zero-DB localhost server for the FastAPI ASGI app."""
 
+import argparse
 import asyncio
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from decimal import Decimal
 import json
@@ -9,6 +11,7 @@ import sys
 from urllib.parse import parse_qs
 
 import httpx
+import uvicorn
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -59,7 +62,8 @@ SAMPLE_FBR = {
 }
 
 
-async def main() -> None:
+def wire_in_memory_sandbox() -> tuple[_FakePool, list[dict[str, str]], str]:
+    """Attach an in-memory store and mock I-STEM transport to FastAPI app.state."""
     pool = _FakePool()
     pool.store.grant_ledgers["DST-MAT-2026"] = {
         "grant_code": "DST-MAT-2026",
@@ -102,6 +106,11 @@ async def main() -> None:
     app.state.replay_guard = ReplayGuard(db_pool=pool, max_skew_seconds=300)  # type: ignore[arg-type]
     app.state.reconciler = ReconciliationWorker(db_pool=pool, orchestrator=orchestrator)  # type: ignore[arg-type]
     app.state.settings = Settings()
+    return pool, istem_callbacks, webhook_secret
+
+
+async def run_cli_demo() -> None:
+    pool, istem_callbacks, webhook_secret = wire_in_memory_sandbox()
 
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://demo.local"
@@ -178,5 +187,44 @@ async def main() -> None:
         print("6. Total I-STEM callbacks sent:", len(istem_callbacks))
 
 
+def serve_localhost(host: str, port: int) -> None:
+    """Start uvicorn on localhost using the zero-DB in-memory sandbox store."""
+    pool, istem_callbacks, _ = wire_in_memory_sandbox()
+
+    @asynccontextmanager
+    async def sandbox_lifespan(_app):
+        await app.state.orchestrator.ingest_fbr(SAMPLE_FBR)
+        yield
+
+    app.router.lifespan_context = sandbox_lifespan
+
+    @app.get("/sandbox/state", tags=["Sandbox"])
+    async def sandbox_state():
+        return {
+            "grant_ledgers": {
+                k: {**v, "available_balance": str(v["available_balance"])}
+                for k, v in pool.store.grant_ledgers.items()
+            },
+            "istem_callbacks": istem_callbacks,
+        }
+
+    print(f"Console UI: http://{host}:{port}/ui")
+    print(f"Swagger UI: http://{host}:{port}/docs")
+    uvicorn.run(app, host=host, port=port)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="I-STEM zero-DB sandbox demo and localhost UI server")
+    parser.add_argument("--serve", action="store_true", help="Run localhost uvicorn server for /ui and /docs")
+    parser.add_argument("--host", default="127.0.0.1", help="Host to bind when --serve is set")
+    parser.add_argument("--port", type=int, default=8000, help="Port to bind when --serve is set")
+    args = parser.parse_args()
+
+    if args.serve:
+        serve_localhost(args.host, args.port)
+    else:
+        asyncio.run(run_cli_demo())
+
+
 if __name__ == "__main__":
-    asyncio.run(main())
+    main()
