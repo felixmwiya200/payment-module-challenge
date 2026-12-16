@@ -7,6 +7,7 @@ from app.istem_client.mapper import (
     OutboundCallbackPayload,
     SavePaymentDetailsRequest,
 )
+from app.security.guards import validate_safe_http_url
 
 logger = logging.getLogger(__name__)
 
@@ -27,7 +28,7 @@ class IStemSandboxClient:
         fbr_path_template: str = "/api/fbr/{fbr_number}",
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
-        self.base_url = base_url.rstrip("/")
+        self.base_url = validate_safe_http_url(base_url, field_name="istem_base_url")
         self.username = username
         self.password = password
         self.timeout = timeout_seconds

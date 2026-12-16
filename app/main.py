@@ -84,6 +84,7 @@ async def lifespan(app: FastAPI):
         config=adapter_cfg,
         db_pool=pool,
         webhook_secret=settings.gateway_webhook_secret,
+        app_env=settings.app_env,
         gateway_api_base_url=settings.gateway_api_base_url,
         gateway_api_key=settings.gateway_api_key,
         gateway_api_secret=settings.gateway_api_secret,

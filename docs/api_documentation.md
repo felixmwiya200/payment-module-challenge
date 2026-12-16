@@ -30,3 +30,9 @@ OpenAPI JSON is exported at [openapi.json](openapi.json) and served live at `/op
 | `POST` | `/api/v1/transactions/{transaction_id}/refund` | `ADMIN` | Executes adapter reversal and transitions `SUCCESS` -> `REVERSED`. |
 | `POST` | `/api/v1/reconcile` | `ADMIN` | Polls `PENDING_GATEWAY` orders and retries unsynced callbacks under `MAX_ISTEM_SYNC_ATTEMPTS`. |
 | `GET` | `/api/v1/reconcile/exceptions` | `CHECKER`, `ADMIN` | Lists stuck pending transactions and callbacks exceeding `MAX_ISTEM_SYNC_ATTEMPTS`. |
+
+## 3. Multi-Provider Gateway Normalization & Security Guards
+
+* **Supported Provider Normalization (`app/adapters/gateway_providers.py`):** `OnlineGatewayAdapter` normalizes statuses and webhook payloads across `generic`, `razorpay` (`payment.authorized` remains `PENDING_GATEWAY`; `payment.captured` / `order.paid` settles to `SUCCESS`), `phonepe`, `cashfree`, `payu`, `paytm`, `billdesk`, and `ccavenue`.
+* **Selectable Webhook Verification Schemes (`app/security/signatures.py`):** Supports `generic_hmac_hex` (`X-Signature`), `razorpay_hmac_hex` (`X-Razorpay-Signature`), `cashfree_ts_b64` (`X-Webhook-Timestamp` + `X-Webhook-Signature` base64 HMAC), and `phonepe_sha256_auth` (`Authorization` SHA-256).
+* **Sandbox Live-Key & URL Guards (`app/security/guards.py`):** Rejects live-looking gateway keys (`rzp_live_`, `sk_live_`, `cfsk_ma_prod_`, production PayU/PhonePe IDs) when `APP_ENV=sandbox`, and blocks non-HTTP(S), link-local, or cloud-metadata URLs on configured endpoints.

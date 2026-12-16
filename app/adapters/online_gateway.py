@@ -11,19 +11,18 @@ from app.adapters.base import (
     RefundRequest,
     RefundResult,
 )
+from app.adapters.gateway_providers import (
+    extract_webhook_fields,
+    normalize_gateway_status,
+    resolve_webhook_scheme,
+)
 from app.core.state_machine import PaymentMode, TransactionStatus
-from app.security.signatures import verify_hmac_sha256
-
-_GATEWAY_STATUS_MAP: dict[str, TransactionStatus] = {
-    "SUCCESS": TransactionStatus.SUCCESS,
-    "CAPTURED": TransactionStatus.SUCCESS,
-    "PAID": TransactionStatus.SUCCESS,
-    "SETTLED": TransactionStatus.SUCCESS,
-    "FAILED": TransactionStatus.FAILED,
-    "CANCELLED": TransactionStatus.CANCELLED,
-    "PENDING": TransactionStatus.PENDING_GATEWAY,
-    "CREATED": TransactionStatus.PENDING_GATEWAY,
-}
+from app.security.guards import validate_safe_http_url
+from app.security.signatures import (
+    verify_cashfree_hmac_base64,
+    verify_hmac_sha256,
+    verify_phonepe_sha256_auth,
+)
 
 
 class OnlineGatewayError(RuntimeError):
@@ -31,7 +30,7 @@ class OnlineGatewayError(RuntimeError):
 
 
 class OnlineGatewayAdapter(BasePaymentAdapter):
-    """Configurable online gateway adapter supporting HTTP APIs and HMAC webhooks."""
+    """Configurable online gateway adapter supporting HTTP APIs and multi-provider webhooks."""
 
     mode = PaymentMode.GATEWAY
     adapter_name = "online_gateway"
@@ -49,11 +48,19 @@ class OnlineGatewayAdapter(BasePaymentAdapter):
     ) -> None:
         super().__init__(config)
         self.webhook_secret = webhook_secret
-        self.checkout_base_url = str(
-            config.get("checkout_base_url", "https://sandbox-gateway.example.org/checkout")
+        self.provider = str(config.get("provider", "generic"))
+        self.webhook_scheme = resolve_webhook_scheme(self.provider, config.get("webhook_scheme"))
+        self.checkout_base_url = validate_safe_http_url(
+            str(config.get("checkout_base_url", "https://sandbox-gateway.example.org/checkout")),
+            field_name="checkout_base_url",
         )
         raw_api_url = api_base_url if api_base_url is not None else config.get("api_base_url", "")
-        self.api_base_url = str(raw_api_url or "").strip().rstrip("/")
+        cleaned_api_url = str(raw_api_url or "").strip()
+        self.api_base_url = (
+            validate_safe_http_url(cleaned_api_url, field_name="gateway_api_base_url")
+            if cleaned_api_url
+            else ""
+        )
         self.api_key = str(api_key if api_key is not None else config.get("api_key", "") or "").strip()
         self.api_secret = str(
             api_secret if api_secret is not None else config.get("api_secret", "") or ""
@@ -139,29 +146,59 @@ class OnlineGatewayAdapter(BasePaymentAdapter):
             message="Online gateway order created; awaiting customer checkout & webhook",
         )
 
+    def _verify_webhook_signature(
+        self, normalized_headers: dict[str, str], raw_body: bytes
+    ) -> bool:
+        if self.webhook_scheme == "razorpay_hmac_hex":
+            sig = normalized_headers.get("x-razorpay-signature") or normalized_headers.get(
+                "x-signature", ""
+            )
+            return verify_hmac_sha256(self.webhook_secret, raw_body, sig)
+        if self.webhook_scheme == "cashfree_ts_b64":
+            ts = normalized_headers.get("x-webhook-timestamp") or normalized_headers.get(
+                "x-timestamp", ""
+            )
+            sig = normalized_headers.get("x-webhook-signature") or normalized_headers.get(
+                "x-signature", ""
+            )
+            return verify_cashfree_hmac_base64(self.webhook_secret, ts, raw_body, sig)
+        if self.webhook_scheme == "phonepe_sha256_auth":
+            auth_header = normalized_headers.get("authorization", "")
+            secret_pass = self.api_secret or self.webhook_secret
+            return verify_phonepe_sha256_auth(self.api_key, secret_pass, auth_header)
+
+        sig = normalized_headers.get("x-signature", "")
+        return verify_hmac_sha256(self.webhook_secret, raw_body, sig)
+
     async def verify_callback(
         self, headers: dict[str, str], raw_body: bytes
     ) -> CallbackVerificationResult:
         normalized_headers = {k.lower(): v for k, v in headers.items()}
-        sig = normalized_headers.get("x-signature", "")
-        if not verify_hmac_sha256(self.webhook_secret, raw_body, sig):
+        if not self._verify_webhook_signature(normalized_headers, raw_body):
             return CallbackVerificationResult(
                 is_valid=False,
                 event_id=normalized_headers.get("x-event-id", "invalid"),
                 status=TransactionStatus.FAILED,
-                failure_reason="HMAC signature mismatch",
+                failure_reason="Webhook signature verification failed",
             )
 
         payload = json.loads(raw_body.decode("utf-8"))
-        raw_status = str(payload.get("status", "FAILED")).upper()
+        fields = extract_webhook_fields(self.provider, normalized_headers, payload)
+        status = (
+            TransactionStatus.FAILED
+            if fields["raw_status"] is None and fields["event_name"] is None
+            else normalize_gateway_status(
+                self.provider, fields["raw_status"], event_name=fields["event_name"]
+            )
+        )
         return CallbackVerificationResult(
             is_valid=True,
-            event_id=normalized_headers.get("x-event-id", payload.get("event_id", "")),
-            trans_ref_id=payload.get("trans_ref_id"),
-            gateway_order_id=payload.get("gateway_order_id"),
-            fund_ref_no=payload.get("bank_rrn") or payload.get("gateway_txn_id"),
-            status=_GATEWAY_STATUS_MAP.get(raw_status, TransactionStatus.FAILED),
-            failure_reason=payload.get("failure_reason"),
+            event_id=fields["event_id"] or "",
+            trans_ref_id=fields["trans_ref_id"],
+            gateway_order_id=fields["gateway_order_id"],
+            fund_ref_no=fields["fund_ref_no"],
+            status=status,
+            failure_reason=fields["failure_reason"],
             raw_payload=payload,
         )
 
@@ -176,8 +213,8 @@ class OnlineGatewayAdapter(BasePaymentAdapter):
                 f"Gateway status lookup failed ({resp.status_code}): {resp.text}"
             )
         data = resp.json()
-        raw_status = str(data.get("status", "PENDING")).upper()
-        return _GATEWAY_STATUS_MAP.get(raw_status, TransactionStatus.PENDING_GATEWAY)
+        raw_status = data.get("status") or data.get("state") or "PENDING"
+        return normalize_gateway_status(self.provider, str(raw_status))
 
     async def process_refund(self, request: RefundRequest) -> RefundResult:
         if self._use_http_api():
