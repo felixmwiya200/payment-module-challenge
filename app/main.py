@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from app.adapters.registry import AdapterRegistry
 from app.core.models import ReadinessReport
 from app.config import Settings, get_settings
+from app.db.ledger import FinancialLedgerService, TrialBalanceReport
 from app.core.exceptions import (
     GatewayVerificationError,
     ResourceNotFoundError,
@@ -103,6 +104,7 @@ async def lifespan(app: FastAPI):
     )
     app.state.settings = settings
     app.state.db_pool = pool
+    app.state.ledger = FinancialLedgerService()
     app.state.orchestrator = PaymentOrchestrator(
         db_pool=pool, istem_client=istem_client, adapters=adapters, dry_run=settings.istem_dry_run
     )
@@ -441,3 +443,24 @@ async def list_reconciliation_exceptions(
         authorization=authorization,
     )
     return await request.app.state.reconciler.get_exceptions()
+
+
+@app.get("/api/v1/ledger/trial-balance", tags=["Ledger"], response_model=TrialBalanceReport)
+async def get_ledger_trial_balance(
+    request: Request,
+    x_actor_id: str | None = Header(default="admin.sandbox"),
+    x_actor_role: str | None = Header(default="ADMIN"),
+    x_api_key: str | None = Header(default=None),
+    authorization: str | None = Header(default=None),
+) -> TrialBalanceReport:
+    _authorize_request(
+        request,
+        allowed_roles={"ADMIN", "CHECKER"},
+        x_actor_id=x_actor_id,
+        x_actor_role=x_actor_role,
+        x_api_key=x_api_key,
+        authorization=authorization,
+    )
+    ledger = getattr(request.app.state, "ledger", None) or FinancialLedgerService()
+    async with request.app.state.db_pool.acquire() as conn:
+        return await ledger.get_trial_balance(conn)
