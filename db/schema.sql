@@ -126,3 +126,37 @@ CREATE TABLE audit_logs (
 );
 
 CREATE INDEX idx_audit_logs_txn_id ON audit_logs(transaction_id);
+
+CREATE TABLE IF NOT EXISTS ledger_entries (
+    entry_id UUID PRIMARY KEY,
+    transaction_id UUID NOT NULL REFERENCES transactions(transaction_id),
+    fbr_number VARCHAR(64) NOT NULL,
+    account VARCHAR(64) NOT NULL,
+    side VARCHAR(8) NOT NULL CHECK (side IN ('DEBIT', 'CREDIT')),
+    amount NUMERIC(14, 2) NOT NULL CHECK (amount >= 0),
+    currency VARCHAR(8) NOT NULL DEFAULT 'INR',
+    narration TEXT NOT NULL,
+    metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_ledger_entries_txn ON ledger_entries(transaction_id);
+CREATE INDEX IF NOT EXISTS idx_ledger_entries_fbr ON ledger_entries(fbr_number);
+
+CREATE TABLE IF NOT EXISTS outbox_events (
+    outbox_id UUID PRIMARY KEY,
+    transaction_id UUID NOT NULL,
+    fbr_number VARCHAR(64) NOT NULL,
+    event_type VARCHAR(64) NOT NULL DEFAULT 'ISTEM_PAYMENT_CALLBACK',
+    payload JSONB NOT NULL,
+    status VARCHAR(24) NOT NULL DEFAULT 'PENDING'
+        CHECK (status IN ('PENDING', 'DELIVERED', 'DEAD_LETTER')),
+    attempt_count INT NOT NULL DEFAULT 0,
+    max_attempts INT NOT NULL DEFAULT 8,
+    next_retry_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    last_error TEXT,
+    delivered_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_outbox_pending_due
+    ON outbox_events (status, next_retry_at)
+    WHERE status = 'PENDING';

@@ -1,4 +1,4 @@
-name: CI
+﻿name: CI
 
 on:
   push:
@@ -9,20 +9,6 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_USER: istem
-          POSTGRES_PASSWORD: istem_secret
-          POSTGRES_DB: istem_payments
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd="pg_isready -U istem -d istem_payments"
-          --health-interval=5s
-          --health-timeout=5s
-          --health-retries=10
 
     env:
       DATABASE_URL: postgresql://istem:istem_secret@127.0.0.1:5432/istem_payments
@@ -43,12 +29,17 @@ jobs:
           if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
           pip install -e ".[dev]" pytest pytest-asyncio pytest-cov asyncpg httpx
 
-      - name: Initialize PostgreSQL test database
+      - name: Start and initialize PostgreSQL 16
         env:
           PGPASSWORD: istem_secret
         run: |
-          psql -h 127.0.0.1 -U istem -d istem_payments -c "DROP DATABASE IF EXISTS istem_payments_test;"
-          psql -h 127.0.0.1 -U istem -d istem_payments -c "CREATE DATABASE istem_payments_test;"
+          sudo systemctl start postgresql
+          sudo -u postgres psql -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'istem') THEN CREATE USER istem WITH SUPERUSER PASSWORD 'istem_secret'; END IF; END \$\$;"
+          sudo -u postgres psql -c "DROP DATABASE IF EXISTS istem_payments;"
+          sudo -u postgres psql -c "DROP DATABASE IF EXISTS istem_payments_test;"
+          sudo -u postgres psql -c "CREATE DATABASE istem_payments OWNER istem;"
+          sudo -u postgres psql -c "CREATE DATABASE istem_payments_test OWNER istem;"
+          psql -h 127.0.0.1 -U istem -d istem_payments -v ON_ERROR_STOP=1 -f db/schema.sql
           psql -h 127.0.0.1 -U istem -d istem_payments_test -v ON_ERROR_STOP=1 -f db/schema.sql
 
       - name: Run pytest suite
