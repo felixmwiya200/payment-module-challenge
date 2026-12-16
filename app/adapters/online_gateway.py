@@ -1,5 +1,6 @@
 import json
 from typing import Any
+from urllib.parse import quote
 import uuid
 import httpx
 
@@ -50,6 +51,8 @@ class OnlineGatewayAdapter(BasePaymentAdapter):
         self.webhook_secret = webhook_secret
         self.provider = str(config.get("provider", "generic"))
         self.webhook_scheme = resolve_webhook_scheme(self.provider, config.get("webhook_scheme"))
+        self.upi_vpa = str(config.get("upi_vpa", "istem.sandbox@sbi")).strip()
+        self.merchant_name = str(config.get("merchant_name", "I-STEM Facility Booking")).strip()
         self.checkout_base_url = validate_safe_http_url(
             str(config.get("checkout_base_url", "https://sandbox-gateway.example.org/checkout")),
             field_name="checkout_base_url",
@@ -85,10 +88,21 @@ class OnlineGatewayAdapter(BasePaymentAdapter):
             client_kwargs["transport"] = self._transport
         return httpx.AsyncClient(**client_kwargs)
 
+    def _build_upi_intent(self, request: PaymentInitiationRequest) -> str:
+        return (
+            f"upi://pay?pa={quote(self.upi_vpa, safe='@')}"
+            f"&pn={quote(self.merchant_name)}"
+            f"&tr={quote(request.trans_ref_id)}"
+            f"&tn={quote(f'FBR {request.fbr_number}')}"
+            f"&am={request.amount_paid:.2f}"
+            f"&cu={quote(request.currency)}"
+        )
+
     async def initiate_payment(
         self, request: PaymentInitiationRequest
     ) -> PaymentInitiationResponse:
         amount_paise = int(request.amount_paid * 100)
+        upi_intent = self._build_upi_intent(request)
         if self._use_http_api():
             async with self._build_client() as client:
                 resp = await client.post(
@@ -118,6 +132,8 @@ class OnlineGatewayAdapter(BasePaymentAdapter):
                 "amount_paise": amount_paise,
                 "currency": request.currency,
                 "trans_ref_id": request.trans_ref_id,
+                "upi_intent": upi_intent,
+                "upi_vpa": self.upi_vpa,
             }
             return PaymentInitiationResponse(
                 transaction_id=request.transaction_id,
@@ -142,6 +158,8 @@ class OnlineGatewayAdapter(BasePaymentAdapter):
                 "amount_paise": amount_paise,
                 "currency": request.currency,
                 "trans_ref_id": request.trans_ref_id,
+                "upi_intent": upi_intent,
+                "upi_vpa": self.upi_vpa,
             },
             message="Online gateway order created; awaiting customer checkout & webhook",
         )

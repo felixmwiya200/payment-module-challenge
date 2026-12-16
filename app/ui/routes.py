@@ -1,5 +1,7 @@
-from fastapi import APIRouter
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi import APIRouter, HTTPException, Query
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
+
+from app.ui.qr import render_qr_svg
 
 router = APIRouter(tags=["UI"])
 
@@ -8,15 +10,16 @@ _HTML_PAGE = """<!DOCTYPE html>
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>I-STEM Payment Integration Console</title>
+  <title>I-STEM User Payment Portal &amp; Console</title>
   <style>
     :root {
-      --bg: #f6f7f9;
+      --bg: #f4f6f9;
       --card: #ffffff;
       --border: #d8dee6;
       --text: #111827;
       --muted: #4b5563;
       --accent: #0f4c81;
+      --accent-soft: #eff6ff;
       --ok: #15803d;
       --warn: #b45309;
       --err: #b91c1c;
@@ -32,7 +35,7 @@ _HTML_PAGE = """<!DOCTYPE html>
     header {
       background: #0b2545;
       color: #ffffff;
-      padding: 16px 24px;
+      padding: 14px 24px;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -40,25 +43,53 @@ _HTML_PAGE = """<!DOCTYPE html>
       gap: 12px;
     }
     header h1 { margin: 0; font-size: 18px; }
-    header nav a {
-      color: #dbeafe;
+    .subhead { color: #cbd5e1; font-size: 12px; }
+    .mode-bar {
+      max-width: 1120px;
+      margin: 16px auto 0;
+      padding: 0 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .tabs { display: flex; gap: 8px; }
+    .tab-btn {
+      background: #ffffff;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 9px 16px;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+    .nav-links a {
+      color: var(--accent);
       text-decoration: none;
       margin-left: 14px;
-      font-size: 14px;
+      font-size: 13px;
+      font-weight: 600;
     }
-    main {
-      max-width: 1180px;
-      margin: 20px auto;
-      padding: 0 16px 40px;
+    .grid {
+      max-width: 1120px;
+      margin: 16px auto 40px;
+      padding: 0 16px;
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
       gap: 16px;
     }
+    .hidden { display: none !important; }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 16px;
+      border-radius: 10px;
+      padding: 18px;
     }
     .card.wide { grid-column: 1 / -1; }
     h2 { margin: 0 0 10px; font-size: 16px; color: var(--accent); }
@@ -66,7 +97,7 @@ _HTML_PAGE = """<!DOCTYPE html>
     input, select, textarea {
       width: 100%;
       margin-top: 4px;
-      padding: 8px;
+      padding: 8px 10px;
       border: 1px solid var(--border);
       border-radius: 6px;
       font: inherit;
@@ -80,7 +111,7 @@ _HTML_PAGE = """<!DOCTYPE html>
       color: #ffffff;
       border: 0;
       border-radius: 6px;
-      padding: 8px 12px;
+      padding: 9px 14px;
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
@@ -88,6 +119,51 @@ _HTML_PAGE = """<!DOCTYPE html>
     button.secondary { background: #374151; }
     button.approve { background: var(--ok); }
     button.reject { background: var(--err); }
+    .fbr-summary {
+      background: var(--accent-soft);
+      border: 1px solid #bfdbfe;
+      border-radius: 8px;
+      padding: 12px;
+      margin-top: 10px;
+      font-size: 13px;
+    }
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px 12px;
+    }
+    .total-amount {
+      font-size: 20px;
+      font-weight: 700;
+      color: #0b2545;
+      margin-top: 8px;
+    }
+    .qr-box {
+      border: 1px dashed #94a3b8;
+      border-radius: 10px;
+      padding: 16px;
+      text-align: center;
+      margin-top: 12px;
+      background: #fafafa;
+    }
+    .qr-box img {
+      display: block;
+      margin: 0 auto 10px;
+      border: 1px solid #e5e7eb;
+      border-radius: 6px;
+      background: #ffffff;
+    }
+    .upi-uri {
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 11px;
+      word-break: break-all;
+      color: var(--muted);
+      background: #ffffff;
+      padding: 6px 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      margin-top: 8px;
+    }
     pre {
       background: #0f172a;
       color: #e2e8f0;
@@ -103,10 +179,10 @@ _HTML_PAGE = """<!DOCTYPE html>
     th { color: var(--muted); font-size: 12px; }
     .pill {
       display: inline-block;
-      padding: 2px 8px;
+      padding: 3px 10px;
       border-radius: 999px;
       font-size: 11px;
-      font-weight: 600;
+      font-weight: 700;
       background: #e5e7eb;
     }
     .pill.SUCCESS { background: #dcfce7; color: var(--ok); }
@@ -118,17 +194,103 @@ _HTML_PAGE = """<!DOCTYPE html>
 <body>
   <header>
     <div>
-      <h1>I-STEM Payment Integration Console</h1>
-      <div class="muted" style="color:#cbd5e1;">FBR v1.0 Ingestion, Gateway/Grant/Offline Initiation, Maker-Checker &amp; Reconciliation</div>
+      <h1>I-STEM Facility Booking Payment Portal</h1>
+      <div class="subhead">Researcher UPI QR Checkout, Institutional Grant Wallet, &amp; Maker-Checker Verification</div>
     </div>
-    <nav>
-      <a href="/docs" target="_blank">Swagger UI (/docs)</a>
-      <a href="/redoc" target="_blank">ReDoc (/redoc)</a>
-      <a href="/health" target="_blank">Health (/health)</a>
-    </nav>
+    <div style="font-size:12px;color:#dbeafe;">Spec v1.0 Sandbox Mode</div>
   </header>
 
-  <main>
+  <div class="mode-bar">
+    <div class="tabs">
+      <button type="button" id="tabUserBtn" class="tab-btn active" onclick="switchMode('user')">User Mode (I-STEM Checkout &amp; UPI QR)</button>
+      <button type="button" id="tabAdminBtn" class="tab-btn" onclick="switchMode('admin')">Maker-Checker &amp; Admin Console</button>
+    </div>
+    <div class="nav-links">
+      <a href="/docs" target="_blank">Swagger UI (/docs)</a>
+      <a href="/redoc" target="_blank">ReDoc (/redoc)</a>
+      <a href="/health" target="_blank">Health</a>
+    </div>
+  </div>
+
+  <!-- USER FRONTEND -->
+  <div id="userView" class="grid">
+    <section class="card">
+      <h2>1. Your Facility Booking Record (FBR)</h2>
+      <div class="row">
+        <div>
+          <label>FBR Number</label>
+          <input id="usrFbr" value="9999000123" />
+        </div>
+        <div>
+          <label>Researcher User ID</label>
+          <input id="usrActorId" value="researcher.felix" />
+        </div>
+      </div>
+      <div class="actions">
+        <button type="button" onclick="loadUserFbr()">Load Booking Details</button>
+        <button type="button" class="secondary" onclick="seedAndLoadFbr()">Seed Sample FBR</button>
+      </div>
+      <div id="usrFbrCard" class="fbr-summary">
+        Loading booking <code>9999000123</code>...
+      </div>
+
+      <h2 style="margin-top:18px;">2. Choose Payment Method</h2>
+      <label>Payment Option</label>
+      <select id="usrMethodSelect" onchange="toggleUserMethodFields()">
+        <option value="UPI_QR">Online Gateway (UPI QR Code / Scan &amp; Pay)</option>
+        <option value="GRANT">Institutional Grant / Wallet (CREDIT_NOTE)</option>
+        <option value="OFFLINE_BANK">Offline Bank Transfer (NEFT / RTGS / DD)</option>
+        <option value="ZERO">Zero-Cost Booking (0.00 INR)</option>
+      </select>
+
+      <div id="usrGrantBox" class="hidden">
+        <label>Grant Code</label>
+        <input id="usrGrantCode" value="DST-MAT-2026" />
+      </div>
+      <div id="usrBankBox" class="hidden">
+        <div class="row">
+          <div>
+            <label>Offline Method</label>
+            <select id="usrOfflineMethod">
+              <option value="NEFT_RTGS">NEFT_RTGS</option>
+              <option value="DEMAND_DRAFT">DEMAND_DRAFT</option>
+              <option value="PURCHASE_ORDER">PURCHASE_ORDER</option>
+            </select>
+          </div>
+          <div>
+            <label>UTR / Instrument Reference</label>
+            <input id="usrBankRef" value="SBIN26329123456" />
+          </div>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button type="button" onclick="submitUserPayment()">Pay Booking Now</button>
+      </div>
+      <pre id="usrPayLog" class="hidden"></pre>
+    </section>
+
+    <section class="card">
+      <h2>3. UPI QR Checkout &amp; Live Receipt</h2>
+      <div id="usrStatusArea" class="muted">
+        Select <strong>Online Gateway (UPI QR Code)</strong> and click <strong>Pay Booking Now</strong> to generate a scannable UPI QR code.
+      </div>
+      <div id="qrContainer" class="qr-box hidden">
+        <img id="qrImage" alt="UPI QR Code" width="215" height="215" />
+        <div><strong>Scan with any UPI App</strong></div>
+        <div class="muted" id="qrMeta"></div>
+        <div class="upi-uri" id="qrUriText"></div>
+        <div class="actions" style="justify-content:center;">
+          <button type="button" class="approve" onclick="simulateQrOutcome('CAPTURED')">Simulate QR Scan Paid (Webhook)</button>
+          <button type="button" class="reject" onclick="simulateQrOutcome('FAILED')">Simulate Failed Payment</button>
+        </div>
+      </div>
+      <div id="usrReceipt" class="fbr-summary hidden" style="margin-top:12px;"></div>
+    </section>
+  </div>
+
+  <!-- ADMIN / MAKER-CHECKER VIEW -->
+  <div id="adminView" class="grid hidden">
     <section class="card">
       <h2>1. Ingest FBR v1.0</h2>
       <div class="row">
@@ -155,7 +317,7 @@ _HTML_PAGE = """<!DOCTYPE html>
     </section>
 
     <section class="card">
-      <h2>2. Initiate Payment</h2>
+      <h2>2. Initiate Payment (API Console)</h2>
       <div class="row">
         <div>
           <label>FBR Number</label>
@@ -275,7 +437,7 @@ _HTML_PAGE = """<!DOCTYPE html>
       </div>
       <pre id="auditOut">Select or paste a transaction UUID to inspect audit logs or sandbox state.</pre>
     </section>
-  </main>
+  </div>
 
   <script>
     const SAMPLE_FBR = {
@@ -309,12 +471,21 @@ _HTML_PAGE = """<!DOCTYPE html>
       total_payable: "1180.00"
     };
 
-    function loadSampleFbr() {
-      document.getElementById("fbrJson").value = JSON.stringify(SAMPLE_FBR, null, 2);
+    let activeQrTxn = null;
+
+    function switchMode(mode) {
+      const isUser = mode === "user";
+      document.getElementById("userView").classList.toggle("hidden", !isUser);
+      document.getElementById("adminView").classList.toggle("hidden", isUser);
+      document.getElementById("tabUserBtn").classList.toggle("active", isUser);
+      document.getElementById("tabAdminBtn").classList.toggle("active", !isUser);
+      if (!isUser) refreshPending();
     }
 
-    function newIdemKey() {
-      document.getElementById("payIdem").value = "ui-" + Date.now();
+    function toggleUserMethodFields() {
+      const choice = document.getElementById("usrMethodSelect").value;
+      document.getElementById("usrGrantBox").classList.toggle("hidden", choice !== "GRANT");
+      document.getElementById("usrBankBox").classList.toggle("hidden", choice !== "OFFLINE_BANK");
     }
 
     async function apiCall(url, opts = {}) {
@@ -323,6 +494,172 @@ _HTML_PAGE = """<!DOCTYPE html>
       let body = text;
       try { body = JSON.parse(text); } catch (_) {}
       return { status: resp.status, body };
+    }
+
+    async function seedAndLoadFbr() {
+      await apiCall("/api/v1/fbr/ingest", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Actor-Id": document.getElementById("usrActorId").value,
+          "X-Actor-Role": "RESEARCHER"
+        },
+        body: JSON.stringify(SAMPLE_FBR)
+      });
+      document.getElementById("usrFbr").value = SAMPLE_FBR.fbr_number;
+      await loadUserFbr();
+    }
+
+    async function loadUserFbr() {
+      const fbrNo = document.getElementById("usrFbr").value.trim();
+      const box = document.getElementById("usrFbrCard");
+      const res = await apiCall(`/api/v1/fbr/${encodeURIComponent(fbrNo)}`, {
+        headers: {
+          "X-Actor-Id": document.getElementById("usrActorId").value,
+          "X-Actor-Role": "RESEARCHER"
+        }
+      });
+      if (res.status !== 200) {
+        box.innerHTML = `<span style="color:var(--err);">Could not load FBR ${fbrNo} (HTTP ${res.status}). Click "Seed Sample FBR".</span>`;
+        return;
+      }
+      const f = res.body.fbr;
+      const latestTxn = (res.body.transactions && res.body.transactions[0]) || null;
+      box.innerHTML = `
+        <div class="summary-grid">
+          <div><strong>FBR:</strong> ${f.fbr_number}</div>
+          <div><strong>Stage:</strong> ${f.fbr_stage}</div>
+          <div><strong>Booking Ref:</strong> ${f.request_id}</div>
+          <div><strong>Category:</strong> ${f.user_cat}</div>
+          <div><strong>Base:</strong> ₹${f.base_amount}</div>
+          <div><strong>GST (${f.gst_type}):</strong> ₹${f.gst_amount}</div>
+        </div>
+        <div class="total-amount">Total Payable: ₹${f.total_payable}</div>
+        ${latestTxn ? `<div class="muted" style="margin-top:6px;">Latest Attempt: <code>${latestTxn.trans_ref_id}</code> <span class="pill ${latestTxn.status}">${latestTxn.status}</span></div>` : ""}
+      `;
+    }
+
+    async function submitUserPayment() {
+      const fbrNo = document.getElementById("usrFbr").value.trim();
+      const actorId = document.getElementById("usrActorId").value.trim() || "researcher.felix";
+      const choice = document.getElementById("usrMethodSelect").value;
+      const idemKey = "user-ui-" + Date.now();
+      let payload = {
+        fbr_number: fbrNo,
+        idempotency_key: idemKey,
+        metadata: {}
+      };
+      if (choice === "UPI_QR") {
+        payload.payment_mode = "GATEWAY";
+        payload.adapter_name = "online_gateway";
+        payload.payment_method = null;
+      } else if (choice === "GRANT") {
+        payload.payment_mode = "OFFLINE";
+        payload.adapter_name = "grant_ledger";
+        payload.payment_method = "CREDIT_NOTE";
+        payload.metadata.grant_code = document.getElementById("usrGrantCode").value.trim() || "DST-MAT-2026";
+      } else if (choice === "OFFLINE_BANK") {
+        payload.payment_mode = "OFFLINE";
+        payload.adapter_name = "offline_bank";
+        payload.payment_method = document.getElementById("usrOfflineMethod").value;
+        payload.metadata.fund_ref_no = document.getElementById("usrBankRef").value.trim() || "UTR-USER-001";
+      } else {
+        payload.payment_mode = "ZERO_PAYMENT";
+        payload.adapter_name = "zero_payment";
+        payload.payment_method = null;
+      }
+
+      const res = await apiCall("/api/v1/payments/initiate", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Actor-Id": actorId,
+          "X-Actor-Role": "RESEARCHER"
+        },
+        body: JSON.stringify(payload)
+      });
+
+      const logEl = document.getElementById("usrPayLog");
+      logEl.classList.remove("hidden");
+      logEl.textContent = JSON.stringify(res, null, 2);
+
+      const qrBox = document.getElementById("qrContainer");
+      const receiptEl = document.getElementById("usrReceipt");
+      if (res.status !== 200) {
+        qrBox.classList.add("hidden");
+        receiptEl.classList.add("hidden");
+        document.getElementById("usrStatusArea").innerHTML = `<span class="pill FAILED">ERROR ${res.status}</span>`;
+        return;
+      }
+
+      const txn = res.body;
+      activeQrTxn = txn;
+      document.getElementById("lookupTxnId").value = txn.transaction_id;
+
+      if (choice === "UPI_QR" && txn.sdk_payload && txn.sdk_payload.upi_intent) {
+        const upi = txn.sdk_payload.upi_intent;
+        document.getElementById("usrStatusArea").innerHTML =
+          `Order <code>${txn.gateway_order_id}</code> created. Status: <span class="pill ${txn.status}">${txn.status}</span>`;
+        document.getElementById("qrImage").src = `/ui/qr.svg?data=${encodeURIComponent(upi)}`;
+        document.getElementById("qrMeta").textContent =
+          `VPA: ${txn.sdk_payload.upi_vpa || "istem.sandbox@sbi"} | Amount: ₹${txn.amount_paid} | Ref: ${txn.trans_ref_id}`;
+        document.getElementById("qrUriText").textContent = upi;
+        qrBox.classList.remove("hidden");
+        receiptEl.classList.add("hidden");
+      } else {
+        qrBox.classList.add("hidden");
+        showUserReceipt(txn, null);
+      }
+      await loadUserFbr();
+    }
+
+    async function simulateQrOutcome(outcome) {
+      if (!activeQrTxn) return;
+      const res = await apiCall("/sandbox/simulate-qr", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          transaction_id: activeQrTxn.transaction_id,
+          trans_ref_id: activeQrTxn.trans_ref_id,
+          gateway_order_id: activeQrTxn.gateway_order_id,
+          status: outcome
+        })
+      });
+      if (res.status === 200 && res.body && res.body.webhook_response) {
+        const settled = res.body.webhook_response;
+        document.getElementById("usrStatusArea").innerHTML =
+          `Order <code>${settled.gateway_order_id || activeQrTxn.gateway_order_id}</code> updated: <span class="pill ${settled.status}">${settled.status}</span>`;
+        showUserReceipt(settled, res.body.latest_istem_callback);
+        await loadUserFbr();
+      } else {
+        document.getElementById("usrReceipt").classList.remove("hidden");
+        document.getElementById("usrReceipt").textContent = JSON.stringify(res, null, 2);
+      }
+    }
+
+    function showUserReceipt(txn, cb) {
+      const receiptEl = document.getElementById("usrReceipt");
+      receiptEl.classList.remove("hidden");
+      receiptEl.innerHTML = `
+        <div><strong>Transaction Receipt</strong> <span class="pill ${txn.status}">${txn.status}</span></div>
+        <div class="summary-grid" style="margin-top:8px;">
+          <div><strong>Txn Ref:</strong> ${txn.trans_ref_id}</div>
+          <div><strong>Amount:</strong> ₹${txn.amount_paid}</div>
+          <div><strong>Mode:</strong> ${txn.payment_mode}</div>
+          <div><strong>Fund Ref:</strong> ${txn.fund_ref_no || "-"}</div>
+          <div><strong>I-STEM Synced:</strong> ${txn.istem_synced}</div>
+          <div><strong>Attempts:</strong> ${txn.istem_sync_attempts}</div>
+        </div>
+        ${cb ? `<div class="muted" style="margin-top:8px;">I-STEM Callback: <code>stat_pmt=${cb.stat_pmt}</code> | <code>booking_ref=${cb.booking_ref}</code> | <code>callback_time=${cb.callback_time}</code></div>` : ""}
+      `;
+    }
+
+    function loadSampleFbr() {
+      document.getElementById("fbrJson").value = JSON.stringify(SAMPLE_FBR, null, 2);
+    }
+
+    function newIdemKey() {
+      document.getElementById("payIdem").value = "ui-" + Date.now();
     }
 
     async function ingestFbr() {
@@ -481,7 +818,7 @@ _HTML_PAGE = """<!DOCTYPE html>
 
     loadSampleFbr();
     newIdemKey();
-    refreshPending();
+    loadUserFbr();
   </script>
 </body>
 </html>
@@ -490,11 +827,27 @@ _HTML_PAGE = """<!DOCTYPE html>
 
 @router.get("/", include_in_schema=False)
 async def root_redirect() -> RedirectResponse:
-    """Redirect bare root requests to the payment console UI."""
+    """Redirect bare root requests to the I-STEM user payment portal."""
+    return RedirectResponse(url="/ui")
+
+
+@router.get("/user", include_in_schema=False)
+async def user_redirect() -> RedirectResponse:
+    """Redirect /user requests to the I-STEM user payment portal."""
     return RedirectResponse(url="/ui")
 
 
 @router.get("/ui", response_class=HTMLResponse)
 async def payment_console_ui() -> HTMLResponse:
-    """Serve the built-in HTML Maker-Checker and payment testing console."""
+    """Serve the built-in HTML I-STEM user payment portal and Maker-Checker console."""
     return HTMLResponse(content=_HTML_PAGE)
+
+
+@router.get("/ui/qr.svg", include_in_schema=False)
+async def render_upi_qr_svg(data: str = Query(..., min_length=1, max_length=271)) -> Response:
+    """Render an inline SVG QR code for a UPI payment URI."""
+    try:
+        svg = render_qr_svg(data)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return Response(content=svg, media_type="image/svg+xml")

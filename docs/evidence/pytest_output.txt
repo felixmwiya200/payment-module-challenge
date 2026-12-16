@@ -87,7 +87,7 @@ app\adapters\base.py                   60      0   100%
 app\adapters\gateway_providers.py      43      2    95%   98, 104
 app\adapters\grant_ledger.py           54     18    67%   41, 54, 119, 128, 131-138, 144-158, 165-167
 app\adapters\offline_bank.py           23      4    83%   35, 39, 55, 58
-app\adapters\online_gateway.py         94      8    91%   107, 132-134, 207, 212, 234, 245
+app\adapters\online_gateway.py        100      8    92%   121, 148-150, 225, 230, 252, 263
 app\adapters\registry.py               19     11    42%   21-51
 app\config.py                          44     13    70%   13-19, 43-48
 app\core\__init__.py                    0      0   100%
@@ -106,7 +106,8 @@ app\security\rbac.py                   57      8    86%   40, 46, 71, 79-80, 92,
 app\security\replay_guard.py           25      4    84%   35-48
 app\security\signatures.py             24      3    88%   12, 23, 35
 app\ui\__init__.py                      0      0   100%
-app\ui\routes.py                        7      0   100%
+app\ui\qr.py                          242     15    94%   61, 96, 116, 203-214
+app\ui\routes.py                       21      2    90%   851-852
 -----------------------------------------------------------------
-TOTAL                                1088    242    78%
-======================== 59 passed, 8 skipped in 2.46s ========================
+TOTAL                                1350    259    81%
+======================== 59 passed, 8 skipped in 2.48s ========================

@@ -11,6 +11,7 @@ import sys
 from urllib.parse import parse_qs
 
 import httpx
+from pydantic import BaseModel
 import uvicorn
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -189,7 +190,13 @@ async def run_cli_demo() -> None:
 
 def serve_localhost(host: str, port: int) -> None:
     """Start uvicorn on localhost using the zero-DB in-memory sandbox store."""
-    pool, istem_callbacks, _ = wire_in_memory_sandbox()
+    pool, istem_callbacks, webhook_secret = wire_in_memory_sandbox()
+
+    class SimulateQrBody(BaseModel):
+        transaction_id: str | None = None
+        trans_ref_id: str
+        gateway_order_id: str | None = None
+        status: str = "CAPTURED"
 
     @asynccontextmanager
     async def sandbox_lifespan(_app):
@@ -208,8 +215,39 @@ def serve_localhost(host: str, port: int) -> None:
             "istem_callbacks": istem_callbacks,
         }
 
-    print(f"Console UI: http://{host}:{port}/ui")
-    print(f"Swagger UI: http://{host}:{port}/docs")
+    @app.post("/sandbox/simulate-qr", tags=["Sandbox"])
+    async def sandbox_simulate_qr(body: SimulateQrBody):
+        outcome = body.status.upper()
+        event_id = f"evt-qr-{int(datetime.now(timezone.utc).timestamp() * 1000)}"
+        payload = {
+            "trans_ref_id": body.trans_ref_id,
+            "gateway_order_id": body.gateway_order_id,
+            "bank_rrn": f"UPI-{body.trans_ref_id[-6:]}" if outcome == "CAPTURED" else None,
+            "status": outcome,
+            "failure_reason": None if outcome == "CAPTURED" else "Simulated UPI failure in localhost UI",
+        }
+        raw_body = json.dumps(payload).encode("utf-8")
+        sig = f"sha256={compute_hmac_sha256(webhook_secret, raw_body)}"
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://sandbox.local"
+        ) as client:
+            wh = await client.post(
+                "/api/v1/webhooks/online_gateway",
+                content=raw_body,
+                headers={
+                    "X-Event-Id": event_id,
+                    "X-Timestamp": datetime.now(timezone.utc).isoformat(),
+                    "X-Signature": sig,
+                },
+            )
+        return {
+            "webhook_status_code": wh.status_code,
+            "webhook_response": wh.json(),
+            "latest_istem_callback": istem_callbacks[-1] if istem_callbacks else None,
+        }
+
+    print(f"User Frontend: http://{host}:{port}/ui")
+    print(f"Swagger UI:    http://{host}:{port}/docs")
     uvicorn.run(app, host=host, port=port)
 
 

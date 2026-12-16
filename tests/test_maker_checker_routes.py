@@ -21,6 +21,7 @@ from app.reconciliation.worker import ReconciliationWorker
 from app.security.replay_guard import ReplayGuard
 from app.security.rbac import hash_api_key, sign_actor_token
 from app.security.signatures import compute_hmac_sha256
+from app.ui.qr import encode_qr_matrix
 
 
 class _FakeTx:
@@ -727,13 +728,28 @@ async def test_istem_client_fetch_fbr() -> None:
 
 @pytest.mark.asyncio
 async def test_payment_console_ui_endpoint() -> None:
+    upi_uri = "upi://pay?pa=istem.sandbox@sbi&pn=I-STEM%20Facility%20Booking&tr=SBX0001&am=1180.00&cu=INR"
+    matrix = encode_qr_matrix(upi_uri)
+    size = len(matrix)
+    assert size >= 29
+    # Top-left finder outer border & center module
+    assert all(matrix[0][c] for c in range(7))
+    assert matrix[3][3] is True
+
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://test"
     ) as client:
         root_resp = await client.get("/", follow_redirects=False)
+        user_resp = await client.get("/user", follow_redirects=False)
         resp = await client.get("/ui")
+        qr_resp = await client.get("/ui/qr.svg", params={"data": upi_uri})
     assert root_resp.status_code == 307
     assert root_resp.headers["location"] == "/ui"
+    assert user_resp.status_code == 307
+    assert user_resp.headers["location"] == "/ui"
     assert resp.status_code == 200
-    assert "I-STEM Payment Integration Console" in resp.text
+    assert "I-STEM Facility Booking Payment Portal" in resp.text
     assert "/api/v1/offline/pending" in resp.text
+    assert qr_resp.status_code == 200
+    assert qr_resp.headers["content-type"].startswith("image/svg+xml")
+    assert "<svg" in qr_resp.text and "<rect" in qr_resp.text
