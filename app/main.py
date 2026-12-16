@@ -12,6 +12,7 @@ from app.core.models import ReadinessReport
 from app.core.resilience import CircuitBreakerRegistry
 from app.config import Settings, get_settings
 from app.db.ledger import FinancialLedgerService, TrialBalanceReport
+from app.db.outbox import OutboxStats, TransactionalOutboxService
 from app.core.exceptions import (
     GatewayVerificationError,
     ResourceNotFoundError,
@@ -106,6 +107,7 @@ async def lifespan(app: FastAPI):
     app.state.settings = settings
     app.state.db_pool = pool
     app.state.ledger = FinancialLedgerService()
+    app.state.outbox = TransactionalOutboxService()
     app.state.circuits = CircuitBreakerRegistry()
     app.state.orchestrator = PaymentOrchestrator(
         db_pool=pool, istem_client=istem_client, adapters=adapters, dry_run=settings.istem_dry_run
@@ -494,3 +496,52 @@ async def list_circuit_breakers(
     )
     reg = getattr(request.app.state, "circuits", None) or CircuitBreakerRegistry()
     return {"circuits": reg.diagnostics()}
+
+
+@app.get("/api/v1/outbox/stats", tags=["Outbox"], response_model=OutboxStats)
+async def get_outbox_stats(
+    request: Request,
+    x_actor_id: str | None = Header(default="admin.sandbox"),
+    x_actor_role: str | None = Header(default="ADMIN"),
+    x_api_key: str | None = Header(default=None),
+    authorization: str | None = Header(default=None),
+) -> OutboxStats:
+    _authorize_request(
+        request,
+        allowed_roles={"ADMIN"},
+        x_actor_id=x_actor_id,
+        x_actor_role=x_actor_role,
+        x_api_key=x_api_key,
+        authorization=authorization,
+    )
+    outbox = getattr(request.app.state, "outbox", None) or TransactionalOutboxService()
+    async with request.app.state.db_pool.acquire() as conn:
+        return await outbox.stats(conn)
+
+
+@app.post("/api/v1/outbox/{outbox_id}/replay", tags=["Outbox"])
+async def replay_dead_letter_event(
+    outbox_id: str,
+    request: Request,
+    x_actor_id: str | None = Header(default="admin.sandbox"),
+    x_actor_role: str | None = Header(default="ADMIN"),
+    x_api_key: str | None = Header(default=None),
+    authorization: str | None = Header(default=None),
+) -> dict[str, object]:
+    from uuid import UUID
+    from fastapi import HTTPException
+
+    _authorize_request(
+        request,
+        allowed_roles={"ADMIN"},
+        x_actor_id=x_actor_id,
+        x_actor_role=x_actor_role,
+        x_api_key=x_api_key,
+        authorization=authorization,
+    )
+    outbox = getattr(request.app.state, "outbox", None) or TransactionalOutboxService()
+    async with request.app.state.db_pool.acquire() as conn:
+        requeued = await outbox.replay_dead_letter(conn, UUID(outbox_id))
+    if not requeued:
+        raise HTTPException(status_code=404, detail="Dead-letter outbox event not found")
+    return {"outbox_id": outbox_id, "status": "PENDING"}
