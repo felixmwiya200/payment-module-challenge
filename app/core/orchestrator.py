@@ -12,6 +12,7 @@ from app.adapters.grant_ledger import GrantLedgerAdapter
 from app.adapters.registry import AdapterRegistry
 from app.core.models import CallbackSyncRequest
 from app.db.repository import TransactionRepository
+from app.core.resilience import CircuitBreakerRegistry
 from app.db.ledger import FinancialLedgerService
 from app.core.state_machine import (
     OfflinePaymentMethod,
@@ -53,6 +54,7 @@ class PaymentOrchestrator:
         self.ledger = FinancialLedgerService()
         self.repo = repository or TransactionRepository()
 
+        self.circuits = CircuitBreakerRegistry()
     async def ingest_fbr(self, raw_fbr: dict[str, Any]) -> IStemFBRPayload:
         fbr = self.istem_client.validate_fbr_payload(raw_fbr)
         async with self.db_pool.acquire() as conn:
