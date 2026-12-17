@@ -169,3 +169,111 @@ async def test_orchestrator_save_payment_failure_is_captured_for_retry(
     assert "save-payment-details" in (txn["failure_reason"] or "")
     assert pool.store.grant_ledgers["DST-MAT-2026"]["available_balance"] == Decimal("3820.00")
     assert orch.circuits.get_or_create("istem_save_payment").failure_count == 1
+
+
+@pytest.mark.asyncio
+async def test_orchestrator_zero_payment_missing_fbr_idempotency_conflict_and_grant_refund(
+    sample_fbr_v1: dict,
+) -> None:
+    from app.adapters.grant_ledger import GrantLedgerAdapter
+    from app.core.orchestrator import PaymentOrchestrator
+    from tests.test_maker_checker_routes import _FakePool
+
+    def ok_handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/auth/token":
+            return httpx.Response(200, json={"token": "jwt-ok"})
+        if request.url.path in ("/api/payments/save-payment-details", "/api/payments/callback"):
+            return httpx.Response(200, json={"status": "OK"})
+        return httpx.Response(404)
+
+    pool = _FakePool()
+    pool.store.grant_ledgers["DST-MAT-2026"] = {
+        "grant_code": "DST-MAT-2026",
+        "available_balance": Decimal("5000.00"),
+        "is_active": True,
+    }
+    client = IStemSandboxClient(
+        base_url="https://sandbox-api.istem.gov.in",
+        username="u",
+        password="p",
+        transport=httpx.MockTransport(ok_handler),
+    )
+    orch = PaymentOrchestrator(
+        db_pool=pool,  # type: ignore[arg-type]
+        istem_client=client,
+        adapters={"grant_ledger": GrantLedgerAdapter(config={}, db_pool=pool)},  # type: ignore[arg-type]
+        dry_run=False,
+    )
+
+    with pytest.raises(ValueError, match="ingest FBR first"):
+        await orch.initiate_payment(
+            fbr_number="MISSING-999",
+            adapter_name="grant_ledger",
+            payment_mode=PaymentMode.OFFLINE,
+            payment_method=OfflinePaymentMethod.CREDIT_NOTE,
+            idempotency_key="idem-missing-fbr",
+            actor_id="maker.felix",
+        )
+
+    await orch.ingest_fbr(sample_fbr_v1)
+
+    zero_txn = await orch.initiate_payment(
+        fbr_number=sample_fbr_v1["fbr_number"],
+        adapter_name="zero_payment",
+        payment_mode=PaymentMode.ZERO_PAYMENT,
+        payment_method=None,
+        idempotency_key="idem-zero-1",
+        actor_id="researcher.felix",
+    )
+    assert zero_txn["status"] == "SUCCESS"
+    assert zero_txn["amount_paid"] == Decimal("0.00")
+    assert zero_txn["fund_ref_no"].startswith("ZERO-")
+
+    # Exact idempotent replay returns same transaction; parameter mismatch raises ValueError
+    replay_zero = await orch.initiate_payment(
+        fbr_number=sample_fbr_v1["fbr_number"],
+        adapter_name="zero_payment",
+        payment_mode=PaymentMode.ZERO_PAYMENT,
+        payment_method=None,
+        idempotency_key="idem-zero-1",
+        actor_id="researcher.felix",
+    )
+    assert replay_zero["transaction_id"] == zero_txn["transaction_id"]
+
+    with pytest.raises(ValueError, match="different payment parameters"):
+        await orch.initiate_payment(
+            fbr_number=sample_fbr_v1["fbr_number"],
+            adapter_name="grant_ledger",
+            payment_mode=PaymentMode.OFFLINE,
+            payment_method=OfflinePaymentMethod.CREDIT_NOTE,
+            idempotency_key="idem-zero-1",
+            actor_id="researcher.felix",
+        )
+
+    # Full Grant Ledger debit -> Checker approval -> Admin refund cycle
+    grant_txn = await orch.initiate_payment(
+        fbr_number=sample_fbr_v1["fbr_number"],
+        adapter_name="grant_ledger",
+        payment_mode=PaymentMode.OFFLINE,
+        payment_method=None,
+        idempotency_key="idem-grant-full-1",
+        actor_id="maker.felix",
+        metadata={"grant_code": "DST-MAT-2026"},
+    )
+    assert pool.store.grant_ledgers["DST-MAT-2026"]["available_balance"] == Decimal("3820.00")
+
+    approved = await orch.verify_offline_transaction(
+        transaction_id=grant_txn["transaction_id"],
+        checker_id="checker.felix",
+        approved=True,
+        remarks="Sanction verified",
+    )
+    assert approved["status"] == "SUCCESS"
+
+    reversed_txn = await orch.refund_transaction(
+        transaction_id=grant_txn["transaction_id"],
+        actor_id="admin.felix",
+        reason="Slot cancelled by host",
+    )
+    assert reversed_txn["status"] == "REVERSED"
+    assert pool.store.grant_ledgers["DST-MAT-2026"]["available_balance"] == Decimal("5000.00")

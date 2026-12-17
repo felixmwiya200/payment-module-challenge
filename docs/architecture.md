@@ -59,8 +59,9 @@ sequenceDiagram
 
 ## 3. Core Architectural Guarantees
 
-* **Maker-Checker Gate:** `OFFLINE` transactions cannot enter `SUCCESS` unless `current == PENDING_VERIFICATION` and `checker_verified=True` with `checker_id != maker_id`. Rejecting a `grant_ledger` transaction restores `grant_ledgers.available_balance` inside the same database transaction.
+* **Maker-Checker Gate:** `OFFLINE` transactions cannot enter `SUCCESS` unless `current == PENDING_VERIFICATION` and `checker_verified=True` with `checker_id != maker_id`. Rejecting a `grant_ledger` transaction executes backward Saga compensation, restoring `grant_ledgers.available_balance` inside the same database transaction.
+* **Idempotency Parameter Fingerprinting:** `PaymentOrchestrator.initiate_payment` rejects `idempotency_key` reuse when `fbr_number`, `payment_mode`, `payment_method`, or `adapter_name` differs from the recorded transaction.
 * **Exact Arithmetic & Double-Entry Accounting:** All currency columns use `NUMERIC(12, 2)` in PostgreSQL and `Decimal` in Python. `FinancialLedgerService` posts balanced debit/credit rows splitting CGST/SGST/IGST and TDS, verifiable via `/api/v1/ledger/trial-balance`.
-* **Transactional Outbox & Circuit Breakers:** `TransactionalOutboxService` uses `FOR UPDATE SKIP LOCKED` batching with retry backoff and dead-letter replay, while `CircuitBreakerRegistry` isolates failing outbound dependencies.
+* **Transactional Outbox & Selective Circuit Breakers:** `TransactionalOutboxService` supports `FOR UPDATE SKIP LOCKED` batching with retry backoff and dead-letter replay (`outbox_events`), while `PaymentOrchestrator` guards `save-payment-details` and `callback` with 3-state circuit breakers that trip on transient I/O errors rather than `ValueError` validation errors. Unsynced callbacks remain marked `istem_synced = FALSE` for hybrid `ReconciliationWorker` polling (including late gateway authorizations).
 * **Three-Way Settlement & Printable Receipts:** `SettlementEngine` matches bank UTRs and gateway CSV/batches with MDR and GST ITC postings, and `ReceiptService` renders printable GST/TDS receipts with correlation IDs and QR verification.
 * **Immutable Audit:** Every state transition writes an append-only row to `audit_logs` tagged with `X-Correlation-ID`.

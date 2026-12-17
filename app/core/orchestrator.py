@@ -76,6 +76,27 @@ class PaymentOrchestrator:
         async with self.db_pool.acquire() as conn:
             existing = await self.repo.get_transaction_by_idempotency_key(conn, idempotency_key)
             if existing:
+                expected_adapter = (
+                    "zero_payment" if payment_mode == PaymentMode.ZERO_PAYMENT else adapter_name
+                )
+                expected_method = (
+                    None
+                    if payment_mode == PaymentMode.ZERO_PAYMENT
+                    else (
+                        OfflinePaymentMethod.CREDIT_NOTE.value
+                        if adapter_name == "grant_ledger" and payment_method is None
+                        else (payment_method.value if payment_method else None)
+                    )
+                )
+                if (
+                    existing["fbr_number"] != fbr_number
+                    or existing["payment_mode"] != payment_mode.value
+                    or existing["adapter_name"] != expected_adapter
+                    or existing.get("payment_method") != expected_method
+                ):
+                    raise ValueError(
+                        f"Idempotency key '{idempotency_key}' already used with different payment parameters"
+                    )
                 return existing
 
             fbr = await self.repo.get_fbr_row(conn, fbr_number)

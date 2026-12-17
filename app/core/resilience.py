@@ -55,6 +55,7 @@ class CircuitBreaker:
     failure_threshold: int = 3
     recovery_timeout_seconds: float = 30.0
     clock: Callable[[], float] = time.monotonic
+    non_tripping_exceptions: tuple[type[Exception], ...] = (ValueError,)
     state: CircuitState = CircuitState.CLOSED
     failure_count: int = 0
     opened_at: float | None = None
@@ -91,7 +92,8 @@ class CircuitBreaker:
         try:
             result = await fn()
         except Exception as exc:
-            self.record_failure(exc)
+            if not isinstance(exc, self.non_tripping_exceptions):
+                self.record_failure(exc)
             raise
         self.record_success()
         return result
