@@ -36,6 +36,8 @@ class GrantLedgerAdapter(BasePaymentAdapter):
         self, conn: Any, request: PaymentInitiationRequest
     ) -> PaymentInitiationResponse:
         """Atomically verify balance and debit grant_ledgers on an existing DB connection."""
+        if request.amount_paid <= Decimal("0.00"):
+            raise ValueError("Grant debit amount must be positive")
         grant_code = request.metadata.get("grant_code")
         if not grant_code:
             raise ValueError("grant_code is required in metadata for GrantLedgerAdapter")
@@ -101,6 +103,10 @@ class GrantLedgerAdapter(BasePaymentAdapter):
         self, conn: Any, grant_code: str, amount_paid: Decimal
     ) -> None:
         """Credit funds back to grant_ledgers on rejection or refund using an active connection."""
+        if not grant_code:
+            raise ValueError("grant_code is required to credit grant ledger")
+        if amount_paid <= Decimal("0.00"):
+            raise ValueError("Grant credit amount must be positive")
         await conn.execute(
             """
             UPDATE grant_ledgers

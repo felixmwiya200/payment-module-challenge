@@ -85,6 +85,8 @@ class CallbackSyncRequest(BaseModel):
     fund_ref_no: str
     updated_by: str
     transaction_date: datetime
+    inv_number: str | None = None
+    remarks: str | None = None
 
     @classmethod
     def from_record(
@@ -94,6 +96,8 @@ class CallbackSyncRequest(BaseModel):
         status: TransactionStatus | None = None,
         updated_by: str | None = None,
         transaction_date: datetime | None = None,
+        inv_number: str | None = None,
+        remarks: str | None = None,
     ) -> "CallbackSyncRequest":
         resolved_status = status or TransactionStatus(row["status"])
         resolved_actor = updated_by or str(row.get("status_updated_by") or "system")
@@ -109,6 +113,8 @@ class CallbackSyncRequest(BaseModel):
             fund_ref_no=resolved_ref,
             updated_by=resolved_actor,
             transaction_date=resolved_date,
+            inv_number=inv_number if inv_number is not None else row.get("inv_number"),
+            remarks=remarks if remarks is not None else row.get("remarks"),
         )
 
 

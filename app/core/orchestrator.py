@@ -58,27 +58,7 @@ class PaymentOrchestrator:
     async def ingest_fbr(self, raw_fbr: dict[str, Any]) -> IStemFBRPayload:
         fbr = self.istem_client.validate_fbr_payload(raw_fbr)
         async with self.db_pool.acquire() as conn:
-            await conn.execute(
-                """
-                INSERT INTO fbr_records (
-                    fbr_number, request_id, bkg_confirmation_id, cust_inst_id,
-                    equip_id, res_usr_id, user_cat, fbr_stage, invoice_info,
-                    user_gstin, base_amount, gst_type, gst_amount, tds_amount,
-                    total_payable, raw_payload
-                ) VALUES (
-                    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16::jsonb
-                )
-                ON CONFLICT (fbr_number) DO UPDATE SET
-                    fbr_stage = EXCLUDED.fbr_stage,
-                    total_payable = EXCLUDED.total_payable,
-                    raw_payload = EXCLUDED.raw_payload,
-                    updated_at = NOW()
-                """,
-                fbr.fbr_number, fbr.request_id, fbr.bkg_confirmation_id, fbr.cust_inst_id,
-                fbr.equip_id, fbr.res_usr_id, fbr.user_cat, fbr.fbr_stage, fbr.invoice_info,
-                fbr.user_gstin, fbr.base_amount, fbr.gst_type, fbr.gst_amount, fbr.tds_amount,
-                fbr.total_payable, json.dumps(raw_fbr),
-            )
+            await self.repo.upsert_fbr(conn, fbr, raw_fbr)
         return fbr
 
     async def initiate_payment(
@@ -94,13 +74,11 @@ class PaymentOrchestrator:
     ) -> dict[str, Any]:
         meta = metadata or {}
         async with self.db_pool.acquire() as conn:
-            existing = await conn.fetchrow(
-                "SELECT * FROM transactions WHERE idempotency_key = $1", idempotency_key
-            )
+            existing = await self.repo.get_transaction_by_idempotency_key(conn, idempotency_key)
             if existing:
-                return dict(existing)
+                return existing
 
-            fbr = await conn.fetchrow("SELECT * FROM fbr_records WHERE fbr_number = $1", fbr_number)
+            fbr = await self.repo.get_fbr_row(conn, fbr_number)
             if not fbr:
                 raise ValueError(f"FBR {fbr_number} not found; ingest FBR first")
 
@@ -114,15 +92,15 @@ class PaymentOrchestrator:
                     TransactionStatus.INITIATED, TransactionStatus.SUCCESS, PaymentMode.ZERO_PAYMENT
                 )
                 fund_ref = f"ZERO-{trans_ref_id}"
-                await conn.execute(
-                    """
-                    INSERT INTO transactions (
-                        transaction_id, trans_ref_id, fbr_number, booking_ref,
-                        idempotency_key, payment_mode, adapter_name, amount_paid,
-                        status, fund_ref_no, status_updated_by
-                    ) VALUES ($1, $2, $3, $4, $5, 'ZERO_PAYMENT', 'zero_payment', 0.00, 'SUCCESS', $6, $7)
-                    """,
-                    txn_id, trans_ref_id, fbr_number, booking_ref, idempotency_key, fund_ref, actor_id,
+                await self.repo.create_zero_payment_transaction(
+                    conn,
+                    txn_id=txn_id,
+                    trans_ref_id=trans_ref_id,
+                    fbr_number=fbr_number,
+                    booking_ref=booking_ref,
+                    idempotency_key=idempotency_key,
+                    fund_ref_no=fund_ref,
+                    actor_id=actor_id,
                 )
                 await self._log_audit(
                     conn, txn_id, fbr_number, TransactionStatus.INITIATED,
@@ -133,8 +111,9 @@ class PaymentOrchestrator:
                     Decimal("0.00"), PaymentMode.ZERO_PAYMENT, None,
                     TransactionStatus.SUCCESS, fund_ref, actor_id,
                 )
-                row = await conn.fetchrow("SELECT * FROM transactions WHERE transaction_id = $1", txn_id)
-                return dict(row)
+                row = await self.repo.get_transaction(conn, txn_id)
+                assert row is not None
+                return row
 
             adapter = self.adapters.get(adapter_name)
             if not adapter:
@@ -161,49 +140,50 @@ class PaymentOrchestrator:
 
             if isinstance(adapter, GrantLedgerAdapter):
                 async with conn.transaction():
-                    await conn.execute(
-                        """
-                        INSERT INTO transactions (
-                            transaction_id, trans_ref_id, fbr_number, booking_ref,
-                            idempotency_key, payment_mode, payment_method, adapter_name,
-                            amount_paid, status, grant_code, maker_id, status_updated_by
-                        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'INITIATED', $10, $11, $12)
-                        """,
-                        txn_id, trans_ref_id, fbr_number, booking_ref, idempotency_key,
-                        payment_mode.value, effective_method.value if effective_method else None,
-                        adapter_name, amount_paid, meta.get("grant_code"),
-                        actor_id if payment_mode == PaymentMode.OFFLINE else None, actor_id,
+                    await self.repo.create_initiated_transaction(
+                        conn,
+                        txn_id=txn_id,
+                        trans_ref_id=trans_ref_id,
+                        fbr_number=fbr_number,
+                        booking_ref=booking_ref,
+                        idempotency_key=idempotency_key,
+                        payment_mode=payment_mode,
+                        payment_method=effective_method,
+                        adapter_name=adapter_name,
+                        amount_paid=amount_paid,
+                        grant_code=meta.get("grant_code"),
+                        maker_id=actor_id if payment_mode == PaymentMode.OFFLINE else None,
+                        actor_id=actor_id,
                     )
                     adapter_res = await adapter.debit_grant(conn, init_req)
                     validate_transition(TransactionStatus.INITIATED, adapter_res.status, payment_mode)
-                    await conn.execute(
-                        """
-                        UPDATE transactions
-                        SET status = $1, gateway_order_id = $2, fund_ref_no = $3,
-                            failure_reason = $4, updated_at = NOW()
-                        WHERE transaction_id = $5
-                        """,
-                        adapter_res.status.value, adapter_res.gateway_order_id, adapter_res.fund_ref_no,
-                        adapter_res.message if adapter_res.status == TransactionStatus.FAILED else None,
-                        txn_id,
+                    await self.repo.update_initiated_outcome(
+                        conn,
+                        transaction_id=txn_id,
+                        status=adapter_res.status,
+                        gateway_order_id=adapter_res.gateway_order_id,
+                        fund_ref_no=adapter_res.fund_ref_no,
+                        failure_reason=adapter_res.message if adapter_res.status == TransactionStatus.FAILED else None,
                     )
                     await self._log_audit(
                         conn, txn_id, fbr_number, TransactionStatus.INITIATED,
                         adapter_res.status, "RESEARCHER", actor_id, {"message": adapter_res.message},
                     )
             else:
-                await conn.execute(
-                    """
-                    INSERT INTO transactions (
-                        transaction_id, trans_ref_id, fbr_number, booking_ref,
-                        idempotency_key, payment_mode, payment_method, adapter_name,
-                        amount_paid, status, grant_code, maker_id, status_updated_by
-                    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'INITIATED', $10, $11, $12)
-                    """,
-                    txn_id, trans_ref_id, fbr_number, booking_ref, idempotency_key,
-                    payment_mode.value, effective_method.value if effective_method else None,
-                    adapter_name, amount_paid, meta.get("grant_code"),
-                    actor_id if payment_mode == PaymentMode.OFFLINE else None, actor_id,
+                await self.repo.create_initiated_transaction(
+                    conn,
+                    txn_id=txn_id,
+                    trans_ref_id=trans_ref_id,
+                    fbr_number=fbr_number,
+                    booking_ref=booking_ref,
+                    idempotency_key=idempotency_key,
+                    payment_mode=payment_mode,
+                    payment_method=effective_method,
+                    adapter_name=adapter_name,
+                    amount_paid=amount_paid,
+                    grant_code=meta.get("grant_code"),
+                    maker_id=actor_id if payment_mode == PaymentMode.OFFLINE else None,
+                    actor_id=actor_id,
                 )
 
         if not isinstance(adapter, GrantLedgerAdapter):
@@ -214,16 +194,13 @@ class PaymentOrchestrator:
         async with self.db_pool.acquire() as conn:
             if not isinstance(adapter, GrantLedgerAdapter):
                 async with conn.transaction():
-                    await conn.execute(
-                        """
-                        UPDATE transactions
-                        SET status = $1, gateway_order_id = $2, fund_ref_no = $3,
-                            failure_reason = $4, updated_at = NOW()
-                        WHERE transaction_id = $5
-                        """,
-                        adapter_res.status.value, adapter_res.gateway_order_id, adapter_res.fund_ref_no,
-                        adapter_res.message if adapter_res.status == TransactionStatus.FAILED else None,
-                        txn_id,
+                    await self.repo.update_initiated_outcome(
+                        conn,
+                        transaction_id=txn_id,
+                        status=adapter_res.status,
+                        gateway_order_id=adapter_res.gateway_order_id,
+                        fund_ref_no=adapter_res.fund_ref_no,
+                        failure_reason=adapter_res.message if adapter_res.status == TransactionStatus.FAILED else None,
                     )
                     await self._log_audit(
                         conn, txn_id, fbr_number, TransactionStatus.INITIATED,
@@ -234,7 +211,8 @@ class PaymentOrchestrator:
                 amount_paid, payment_mode, effective_method,
                 adapter_res.status, adapter_res.fund_ref_no or trans_ref_id, actor_id,
             )
-            row = await conn.fetchrow("SELECT * FROM transactions WHERE transaction_id = $1", txn_id)
+            row = await self.repo.get_transaction(conn, txn_id)
+            assert row is not None
             result = dict(row)
             result["redirect_url"] = adapter_res.redirect_url
             result["sdk_payload"] = adapter_res.sdk_payload
@@ -258,28 +236,25 @@ class PaymentOrchestrator:
             raise PermissionError("Invalid gateway webhook signature")
 
         async with self.db_pool.acquire() as conn:
-            row = await conn.fetchrow(
-                "SELECT * FROM transactions WHERE trans_ref_id = $1 OR gateway_order_id = $2 FOR UPDATE",
-                cb.trans_ref_id, cb.gateway_order_id,
+            row = await self.repo.get_transaction_for_webhook(
+                conn, trans_ref_id=cb.trans_ref_id, gateway_order_id=cb.gateway_order_id
             )
             if not row:
                 raise ValueError("Matching transaction not found for webhook")
 
             current_status = TransactionStatus(row["status"])
             if current_status in {TransactionStatus.SUCCESS, TransactionStatus.FAILED, TransactionStatus.CANCELLED}:
-                return dict(row)
+                return row
 
             validate_transition(current_status, cb.status, PaymentMode(row["payment_mode"]))
             fund_ref = cb.fund_ref_no or row["fund_ref_no"] or row["trans_ref_id"]
 
-            await conn.execute(
-                """
-                UPDATE transactions
-                SET status = $1, fund_ref_no = $2, failure_reason = $3,
-                    status_updated_by = 'gateway_webhook', updated_at = NOW()
-                WHERE transaction_id = $4
-                """,
-                cb.status.value, fund_ref, cb.failure_reason, row["transaction_id"],
+            await self.repo.update_webhook_outcome(
+                conn,
+                transaction_id=row["transaction_id"],
+                status=cb.status,
+                fund_ref_no=fund_ref,
+                failure_reason=cb.failure_reason,
             )
             await self._log_audit(
                 conn, row["transaction_id"], row["fbr_number"], current_status,
@@ -288,15 +263,14 @@ class PaymentOrchestrator:
             await self.sync_transaction_callback(
                 conn,
                 CallbackSyncRequest.from_record(
-                    {**dict(row), "fund_ref_no": fund_ref},
+                    {**row, "fund_ref_no": fund_ref},
                     status=cb.status,
                     updated_by="gateway_webhook",
                 ),
             )
-            updated = await conn.fetchrow(
-                "SELECT * FROM transactions WHERE transaction_id = $1", row["transaction_id"]
-            )
-            return dict(updated)
+            updated = await self.repo.get_transaction(conn, row["transaction_id"])
+            assert updated is not None
+            return updated
 
     async def verify_offline_transaction(
         self, *, transaction_id: UUID, checker_id: str, approved: bool, remarks: str | None = None
@@ -304,9 +278,7 @@ class PaymentOrchestrator:
         target_status = TransactionStatus.SUCCESS if approved else TransactionStatus.FAILED
         async with self.db_pool.acquire() as conn:
             async with conn.transaction():
-                row = await conn.fetchrow(
-                    "SELECT * FROM transactions WHERE transaction_id = $1 FOR UPDATE", transaction_id
-                )
+                row = await self.repo.get_transaction(conn, transaction_id, for_update=True)
                 if not row:
                     raise ValueError(f"Transaction {transaction_id} not found")
                 if row["maker_id"] and row["maker_id"] == checker_id:
@@ -325,26 +297,17 @@ class PaymentOrchestrator:
                     if isinstance(adapter, GrantLedgerAdapter):
                         await adapter.credit_grant(conn, row["grant_code"], amount_paid)
                     else:
-                        await conn.execute(
-                            """
-                            UPDATE grant_ledgers
-                            SET available_balance = available_balance + $1,
-                                updated_at = NOW()
-                            WHERE grant_code = $2
-                            """,
-                            amount_paid,
-                            row["grant_code"],
+                        await self.repo.credit_grant_balance_fallback(
+                            conn, grant_code=row["grant_code"], amount=amount_paid
                         )
                     grant_refunded = True
 
-                await conn.execute(
-                    """
-                    UPDATE transactions
-                    SET status = $1, checker_id = $2, remarks = COALESCE($3, remarks),
-                        verified_at = NOW(), status_updated_by = $2, updated_at = NOW()
-                    WHERE transaction_id = $4
-                    """,
-                    target_status.value, checker_id, remarks, transaction_id,
+                await self.repo.update_checker_verification(
+                    conn,
+                    transaction_id=transaction_id,
+                    target_status=target_status,
+                    checker_id=checker_id,
+                    remarks=remarks,
                 )
                 audit_meta: dict[str, Any] = {"approved": approved, "remarks": remarks}
                 if grant_refunded:
@@ -358,23 +321,21 @@ class PaymentOrchestrator:
             await self.sync_transaction_callback(
                 conn,
                 CallbackSyncRequest.from_record(
-                    {**dict(row), "fund_ref_no": fund_ref},
+                    {**row, "fund_ref_no": fund_ref},
                     status=target_status,
                     updated_by=checker_id,
+                    remarks=remarks if remarks is not None else row.get("remarks"),
                 ),
             )
-            updated = await conn.fetchrow(
-                "SELECT * FROM transactions WHERE transaction_id = $1", transaction_id
-            )
-            return dict(updated)
+            updated = await self.repo.get_transaction(conn, transaction_id)
+            assert updated is not None
+            return updated
 
     async def refund_transaction(
         self, *, transaction_id: UUID, actor_id: str, reason: str
     ) -> dict[str, Any]:
         async with self.db_pool.acquire() as conn:
-            row = await conn.fetchrow(
-                "SELECT * FROM transactions WHERE transaction_id = $1", transaction_id
-            )
+            row = await self.repo.get_transaction(conn, transaction_id)
             if not row:
                 raise ValueError(f"Transaction {transaction_id} not found")
 
@@ -394,17 +355,18 @@ class PaymentOrchestrator:
 
             if isinstance(adapter, GrantLedgerAdapter):
                 async with conn.transaction():
-                    locked = await conn.fetchrow(
-                        "SELECT * FROM transactions WHERE transaction_id = $1 FOR UPDATE", transaction_id
-                    )
+                    locked = await self.repo.get_transaction(conn, transaction_id, for_update=True)
+                    assert locked is not None
                     locked_status = TransactionStatus(locked["status"])
                     validate_transition(
                         locked_status, TransactionStatus.REVERSED, PaymentMode(locked["payment_mode"])
                     )
                     refund_res = await adapter.refund_with_conn(conn, refund_req)
-                    await conn.execute(
-                        "UPDATE transactions SET status = 'REVERSED', remarks = $1, status_updated_by = $2, updated_at = NOW() WHERE transaction_id = $3",
-                        f"Refund {refund_res.refund_ref}: {reason}", actor_id, transaction_id,
+                    await self.repo.mark_transaction_reversed(
+                        conn,
+                        transaction_id=transaction_id,
+                        remarks=f"Refund {refund_res.refund_ref}: {reason}",
+                        actor_id=actor_id,
                     )
                     await self._log_audit(
                         conn, transaction_id, locked["fbr_number"], locked_status,
@@ -414,26 +376,26 @@ class PaymentOrchestrator:
             else:
                 refund_res = await adapter.process_refund(refund_req)
                 async with conn.transaction():
-                    locked = await conn.fetchrow(
-                        "SELECT * FROM transactions WHERE transaction_id = $1 FOR UPDATE", transaction_id
-                    )
+                    locked = await self.repo.get_transaction(conn, transaction_id, for_update=True)
+                    assert locked is not None
                     locked_status = TransactionStatus(locked["status"])
                     validate_transition(
                         locked_status, TransactionStatus.REVERSED, PaymentMode(locked["payment_mode"])
                     )
-                    await conn.execute(
-                        "UPDATE transactions SET status = 'REVERSED', remarks = $1, status_updated_by = $2, updated_at = NOW() WHERE transaction_id = $3",
-                        f"Refund {refund_res.refund_ref}: {reason}", actor_id, transaction_id,
+                    await self.repo.mark_transaction_reversed(
+                        conn,
+                        transaction_id=transaction_id,
+                        remarks=f"Refund {refund_res.refund_ref}: {reason}",
+                        actor_id=actor_id,
                     )
                     await self._log_audit(
                         conn, transaction_id, locked["fbr_number"], locked_status,
                         TransactionStatus.REVERSED, "ADMIN", actor_id,
                         {"refund_ref": refund_res.refund_ref, "reason": reason},
                     )
-            updated = await conn.fetchrow(
-                "SELECT * FROM transactions WHERE transaction_id = $1", transaction_id
-            )
-            return dict(updated)
+            updated = await self.repo.get_transaction(conn, transaction_id)
+            assert updated is not None
+            return updated
 
     async def _register_and_sync_istem(
         self,
@@ -458,7 +420,13 @@ class PaymentOrchestrator:
             payment_method=payment_method,
         )
         if not self.dry_run:
-            await self.istem_client.save_payment_details(save_req)
+            try:
+                breaker = self.circuits.get_or_create("istem_save_payment")
+                await breaker.call(lambda: self.istem_client.save_payment_details(save_req))
+            except Exception as exc:
+                logger.exception("I-STEM save_payment_details failed for %s: %s", trans_ref_id, exc)
+                await self.repo.mark_callback_failed(conn, txn_id, f"save-payment-details: {exc}")
+                return
 
         await self.sync_transaction_callback(
             conn,
@@ -496,6 +464,8 @@ class PaymentOrchestrator:
             transaction_date=sync_req.transaction_date,
             fund_ref_no=sync_req.fund_ref_no,
             fbr_number=sync_req.fbr_number,
+            inv_number=sync_req.inv_number,
+            remarks=sync_req.remarks,
         )
         try:
             if not self.dry_run:

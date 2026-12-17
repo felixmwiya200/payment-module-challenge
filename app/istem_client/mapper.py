@@ -25,24 +25,24 @@ class IStemFBRPayload(BaseModel):
     fbr_stage: str
     invoice_info: str = "REGULAR"
     user_gstin: str = ""
-    rate_per_unit: Decimal
-    usage_units: int
-    usage_amount: Decimal
-    additional_amount: Decimal = Decimal("0.00")
-    other_amount: Decimal = Decimal("0.00")
-    discount_amount: Decimal = Decimal("0.00")
-    base_amount: Decimal
+    rate_per_unit: Decimal = Field(..., ge=0)
+    usage_units: int = Field(..., ge=0)
+    usage_amount: Decimal = Field(..., ge=0)
+    additional_amount: Decimal = Field(default=Decimal("0.00"), ge=0)
+    other_amount: Decimal = Field(default=Decimal("0.00"), ge=0)
+    discount_amount: Decimal = Field(default=Decimal("0.00"), ge=0)
+    base_amount: Decimal = Field(..., ge=0)
     gst_type: str
-    cgst_rate: Decimal = Decimal("0.00")
-    cgst_amount: Decimal = Decimal("0.00")
-    sgst_rate: Decimal = Decimal("0.00")
-    sgst_amount: Decimal = Decimal("0.00")
-    igst_rate: Decimal = Decimal("0.00")
-    igst_amount: Decimal = Decimal("0.00")
-    gst_amount: Decimal
-    tds_rate: Decimal = Decimal("0.00")
-    tds_amount: Decimal = Decimal("0.00")
-    total_payable: Decimal
+    cgst_rate: Decimal = Field(default=Decimal("0.00"), ge=0)
+    cgst_amount: Decimal = Field(default=Decimal("0.00"), ge=0)
+    sgst_rate: Decimal = Field(default=Decimal("0.00"), ge=0)
+    sgst_amount: Decimal = Field(default=Decimal("0.00"), ge=0)
+    igst_rate: Decimal = Field(default=Decimal("0.00"), ge=0)
+    igst_amount: Decimal = Field(default=Decimal("0.00"), ge=0)
+    gst_amount: Decimal = Field(..., ge=0)
+    tds_rate: Decimal = Field(default=Decimal("0.00"), ge=0)
+    tds_amount: Decimal = Field(default=Decimal("0.00"), ge=0)
+    total_payable: Decimal = Field(..., ge=0)
 
     @field_validator("fbr_stage")
     @classmethod
@@ -52,11 +52,46 @@ class IStemFBRPayload(BaseModel):
             raise ValueError(f"Unsupported fbr_stage: {value}")
         return value
 
+    @field_validator("invoice_info")
+    @classmethod
+    def check_invoice_info(cls, value: str) -> str:
+        allowed = {"REGULAR", "PROVISIONAL"}
+        if value not in allowed:
+            raise ValueError(f"Unsupported invoice_info: {value}")
+        return value
+
+    @field_validator("gst_type")
+    @classmethod
+    def check_gst_type(cls, value: str) -> str:
+        allowed = {"INTRASTATE", "INTERSTATE"}
+        if value not in allowed:
+            raise ValueError(f"Unsupported gst_type: {value}")
+        return value
+
     def assert_payable(self) -> None:
         if self.fbr_stage in {"REJECTED", "CANCELLED"}:
             raise ValueError(
                 f"FBR {self.fbr_number} is in non-payable stage {self.fbr_stage}"
             )
+        tax_components = (self.cgst_amount + self.sgst_amount + self.igst_amount).quantize(
+            Decimal("0.01")
+        )
+        if tax_components > Decimal("0.00"):
+            if tax_components != self.gst_amount.quantize(Decimal("0.01")):
+                raise ValueError(
+                    f"FBR {self.fbr_number} cgst + sgst + igst ({tax_components}) "
+                    f"!= gst_amount ({self.gst_amount})"
+                )
+            if self.gst_type == "INTRASTATE" and self.igst_amount > Decimal("0.00"):
+                raise ValueError(
+                    f"FBR {self.fbr_number} INTRASTATE GST cannot include non-zero igst_amount"
+                )
+            if self.gst_type == "INTERSTATE" and (
+                self.cgst_amount > Decimal("0.00") or self.sgst_amount > Decimal("0.00")
+            ):
+                raise ValueError(
+                    f"FBR {self.fbr_number} INTERSTATE GST cannot include non-zero cgst/sgst"
+                )
         expected_total = (self.base_amount + self.gst_amount).quantize(Decimal("0.01"))
         if self.total_payable.quantize(Decimal("0.01")) != expected_total:
             raise ValueError(

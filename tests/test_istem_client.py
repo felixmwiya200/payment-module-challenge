@@ -105,3 +105,67 @@ async def test_istem_client_auth_token_header_and_form_callback(monkeypatch: pyt
     res = await client.send_payment_callback(cb)
     assert res == {"status": "RECEIVED"}
     assert auth_calls == 2
+
+
+def test_fbr_validation_rejects_invalid_invoice_and_gst_split(sample_fbr_v1: dict) -> None:
+    bad_invoice = {**sample_fbr_v1, "invoice_info": "INVALID"}
+    with pytest.raises(ValueError, match="invoice_info"):
+        IStemSandboxClient.validate_fbr_payload(bad_invoice)
+
+    bad_gst_type = {**sample_fbr_v1, "gst_type": "EXPORT"}
+    with pytest.raises(ValueError, match="gst_type"):
+        IStemSandboxClient.validate_fbr_payload(bad_gst_type)
+
+    bad_intrastate = {**sample_fbr_v1, "igst_amount": "180.00"}
+    with pytest.raises(ValueError, match="cgst \\+ sgst \\+ igst"):
+        IStemSandboxClient.validate_fbr_payload(bad_intrastate)
+
+
+@pytest.mark.asyncio
+async def test_orchestrator_save_payment_failure_is_captured_for_retry(
+    sample_fbr_v1: dict,
+) -> None:
+    from app.adapters.grant_ledger import GrantLedgerAdapter
+    from app.core.orchestrator import PaymentOrchestrator
+    from tests.test_maker_checker_routes import _FakePool
+
+    def failing_handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/auth/token":
+            return httpx.Response(200, json={"token": "jwt-ok"})
+        if request.url.path == "/api/payments/save-payment-details":
+            return httpx.Response(503, text="I-STEM sandbox temporarily unavailable")
+        return httpx.Response(404)
+
+    pool = _FakePool()
+    pool.store.grant_ledgers["DST-MAT-2026"] = {
+        "grant_code": "DST-MAT-2026",
+        "available_balance": Decimal("5000.00"),
+        "is_active": True,
+    }
+    client = IStemSandboxClient(
+        base_url="https://sandbox-api.istem.gov.in",
+        username="u",
+        password="p",
+        transport=httpx.MockTransport(failing_handler),
+    )
+    orch = PaymentOrchestrator(
+        db_pool=pool,  # type: ignore[arg-type]
+        istem_client=client,
+        adapters={"grant_ledger": GrantLedgerAdapter(config={}, db_pool=pool)},  # type: ignore[arg-type]
+        dry_run=False,
+    )
+    await orch.ingest_fbr(sample_fbr_v1)
+    txn = await orch.initiate_payment(
+        fbr_number=sample_fbr_v1["fbr_number"],
+        adapter_name="grant_ledger",
+        payment_mode=PaymentMode.OFFLINE,
+        payment_method=OfflinePaymentMethod.CREDIT_NOTE,
+        idempotency_key="idem-save-fail-1",
+        actor_id="maker.felix",
+        metadata={"grant_code": "DST-MAT-2026"},
+    )
+    assert txn["status"] == "PENDING_VERIFICATION"
+    assert txn["istem_synced"] is False
+    assert "save-payment-details" in (txn["failure_reason"] or "")
+    assert pool.store.grant_ledgers["DST-MAT-2026"]["available_balance"] == Decimal("3820.00")
+    assert orch.circuits.get_or_create("istem_save_payment").failure_count == 1
