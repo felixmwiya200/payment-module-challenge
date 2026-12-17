@@ -1,9 +1,9 @@
 # Felix Scope Assessment Report (I-STEM Payment Integration Module)
 
-- **Generated (UTC):** 2026-12-17T05:02:55.326071+00:00
+- **Generated (UTC):** 2026-12-17T05:07:55.883848+00:00
 - **Overall Score:** **99.72 / 100.0**
 - **Aggregate Owned Python Coverage:** **87.44%**
-- **Author Attribution (`felix`):** 35 commits (`fdf7fe6 feat: harden end-to-end PostgreSQL integration with ledger and outbox wiring`)
+- **Author Attribution (`felix`):** 36 commits (`109ffe1 fix: cast receipt audit rows from asyncpg Record and align E2E settlement assertions`)
 - **Owned Files Total Lines:** 2100 lines across Python, SQL, and documentation
 
 ## Rubric Breakdown

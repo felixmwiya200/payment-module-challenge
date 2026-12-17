@@ -144,7 +144,7 @@ def build_settlement_journal(
         # Revenue + GST legs should sum to `paid` so debits and credits balance cleanly
         tax_legs: list[tuple[LedgerAccount, Decimal]] = []
         if gst_total > Decimal("0.00"):
-            if "IGST" in gst_type:
+            if "IGST" in gst_type or "INTERSTATE" in gst_type:
                 tax_legs.append((LedgerAccount.IGST_PAYABLE, gst_total))
             else:
                 cgst = _q2(gst_total / Decimal(2))
