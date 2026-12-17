@@ -1,6 +1,7 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 from urllib.parse import parse_qs
+
 import httpx
 import pytest
 
@@ -87,7 +88,7 @@ async def test_istem_client_auth_token_header_and_form_callback(monkeypatch: pyt
         username="sandbox_user",
         password="sandbox_pass",
     )
-    dt = datetime(2026, 11, 25, 11, 32, 8, tzinfo=timezone.utc)
+    dt = datetime(2026, 11, 25, 11, 32, 8, tzinfo=UTC)
     cb = OutboundCallbackPayload(
         trans_ref_id="SBX00000000001",
         stat_pmt=IStemCallbackStatus.SUCCESS,
@@ -95,8 +96,8 @@ async def test_istem_client_auth_token_header_and_form_callback(monkeypatch: pyt
         booking_ref="100123",
         callback_time=dt,
         status_updated_by="sandbox.custodian",
-        status_updated_at=datetime(2026, 11, 25, 11, 32, 5, tzinfo=timezone.utc),
-        transaction_date=datetime(2026, 11, 25, 11, 32, 1, tzinfo=timezone.utc),
+        status_updated_at=datetime(2026, 11, 25, 11, 32, 5, tzinfo=UTC),
+        transaction_date=datetime(2026, 11, 25, 11, 32, 1, tzinfo=UTC),
         fund_ref_no="SBXBANK0000123",
         fbr_number="9999000123",
         inv_number="042/000777/26-27",
@@ -277,3 +278,199 @@ async def test_orchestrator_zero_payment_missing_fbr_idempotency_conflict_and_gr
     )
     assert reversed_txn["status"] == "REVERSED"
     assert pool.store.grant_ledgers["DST-MAT-2026"]["available_balance"] == Decimal("5000.00")
+
+
+@pytest.mark.asyncio
+async def test_orchestrator_gateway_webhook_failure_branches_and_stub_fallbacks(
+    sample_fbr_v1: dict,
+) -> None:
+    import json
+    import uuid
+
+    from app.adapters.offline_bank import OfflineBankAdapter
+    from app.adapters.online_gateway import OnlineGatewayAdapter
+    from app.core.orchestrator import PaymentOrchestrator
+    from app.core.state_machine import TransactionStatus
+    from app.security.signatures import compute_hmac_sha256
+    from tests.test_maker_checker_routes import _FakePool
+
+    callback_code = 200
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/auth/token":
+            return httpx.Response(200, json={"token": "jwt-ok"})
+        if request.url.path == "/api/payments/save-payment-details":
+            return httpx.Response(200, json={"status": "OK"})
+        if request.url.path == "/api/payments/callback":
+            if callback_code >= 400:
+                return httpx.Response(callback_code, text="upstream failed")
+            return httpx.Response(200, json={"status": "OK"})
+        return httpx.Response(404)
+
+    pool = _FakePool()
+    gw = OnlineGatewayAdapter(config={"provider": "razorpay"}, webhook_secret="wh_test_sec")
+    offline = OfflineBankAdapter(config={})
+    client = IStemSandboxClient(
+        base_url="https://sandbox-api.istem.gov.in",
+        username="u",
+        password="p",
+        transport=httpx.MockTransport(handler),
+    )
+    orch = PaymentOrchestrator(
+        db_pool=pool,  # type: ignore[arg-type]
+        istem_client=client,
+        adapters={"online_gateway": gw, "offline_bank": offline},
+        dry_run=False,
+    )
+    await orch.ingest_fbr(sample_fbr_v1)
+
+    with pytest.raises(ValueError, match="Unsupported or disabled adapter"):
+        await orch.initiate_payment(
+            fbr_number=sample_fbr_v1["fbr_number"],
+            adapter_name="missing_adapter",
+            payment_mode=PaymentMode.GATEWAY,
+            payment_method=None,
+            idempotency_key="idem-bad-adapter",
+            actor_id="researcher.felix",
+        )
+
+    gw_txn = await orch.initiate_payment(
+        fbr_number=sample_fbr_v1["fbr_number"],
+        adapter_name="online_gateway",
+        payment_mode=PaymentMode.GATEWAY,
+        payment_method=None,
+        idempotency_key="idem-gw-client-1",
+        actor_id="researcher.felix",
+    )
+    assert gw_txn["status"] == "PENDING_GATEWAY"
+
+    with pytest.raises(ValueError, match="Unknown adapter"):
+        await orch.process_gateway_webhook(adapter_name="nope", headers={}, raw_body=b"{}")
+
+    with pytest.raises(PermissionError, match="Invalid gateway webhook signature"):
+        await orch.process_gateway_webhook(
+            adapter_name="online_gateway",
+            headers={"X-Signature": "sha256=deadbeef"},
+            raw_body=b"{}",
+        )
+
+    missing_body = json.dumps({"status": "SUCCESS", "trans_ref_id": "UNKNOWN"}).encode("utf-8")
+    missing_sig = compute_hmac_sha256("wh_test_sec", missing_body)
+    with pytest.raises(ValueError, match="Matching transaction not found"):
+        await orch.process_gateway_webhook(
+            adapter_name="online_gateway",
+            headers={"X-Signature": f"sha256={missing_sig}"},
+            raw_body=missing_body,
+        )
+
+    ok_body = json.dumps(
+        {
+            "event": "PAYMENT.CAPTURED",
+            "status": "SUCCESS",
+            "trans_ref_id": gw_txn["trans_ref_id"],
+            "gateway_order_id": gw_txn["gateway_order_id"],
+            "bank_rrn": "UTR-CLIENT-1",
+        }
+    ).encode("utf-8")
+    ok_sig = compute_hmac_sha256("wh_test_sec", ok_body)
+    settled = await orch.process_gateway_webhook(
+        adapter_name="online_gateway",
+        headers={"X-Signature": f"sha256={ok_sig}"},
+        raw_body=ok_body,
+    )
+    assert settled["status"] == "SUCCESS"
+
+    # Re-delivering a webhook to an already settled transaction returns cleanly
+    replayed = await orch.process_gateway_webhook(
+        adapter_name="online_gateway",
+        headers={"X-Signature": f"sha256={ok_sig}"},
+        raw_body=ok_body,
+    )
+    assert replayed["transaction_id"] == settled["transaction_id"]
+
+    # Helper sync on non-syncable REVERSED status returns False; callback HTTP 500 records failure
+    async with pool.acquire() as conn:
+        await orch._sync_callback_only(
+            conn,  # type: ignore[arg-type]
+            gw_txn["transaction_id"],
+            sample_fbr_v1["fbr_number"],
+            str(sample_fbr_v1["request_id"]),
+            gw_txn["trans_ref_id"],
+            Decimal("1180.00"),
+            TransactionStatus.REVERSED,
+            "UTR-CLIENT-1",
+            "admin.felix",
+            datetime.now(UTC),
+        )
+        callback_code = 500
+        await orch._sync_callback_only(
+            conn,  # type: ignore[arg-type]
+            gw_txn["transaction_id"],
+            sample_fbr_v1["fbr_number"],
+            str(sample_fbr_v1["request_id"]),
+            gw_txn["trans_ref_id"],
+            Decimal("1180.00"),
+            TransactionStatus.SUCCESS,
+            "UTR-CLIENT-1",
+            "admin.felix",
+            datetime.now(UTC),
+        )
+        callback_code = 200
+
+    # Non-grant refund path & missing txn guards
+    refunded_gw = await orch.refund_transaction(
+        transaction_id=gw_txn["transaction_id"],
+        actor_id="admin.felix",
+        reason="Test online refund branch",
+    )
+    assert refunded_gw["status"] == "REVERSED"
+
+    with pytest.raises(ValueError, match="not found"):
+        await orch.refund_transaction(
+            transaction_id=uuid.uuid4(), actor_id="admin.felix", reason="missing"
+        )
+    with pytest.raises(ValueError, match="not found"):
+        await orch.verify_offline_transaction(
+            transaction_id=uuid.uuid4(), checker_id="checker.felix", approved=True
+        )
+
+    off_txn = await orch.initiate_payment(
+        fbr_number=sample_fbr_v1["fbr_number"],
+        adapter_name="offline_bank",
+        payment_mode=PaymentMode.OFFLINE,
+        payment_method=OfflinePaymentMethod.NEFT_RTGS,
+        idempotency_key="idem-off-client-1",
+        actor_id="maker.felix",
+        metadata={"fund_ref_no": "UTR-OFF-99"},
+    )
+    with pytest.raises(PermissionError, match="distinct"):
+        await orch.verify_offline_transaction(
+            transaction_id=off_txn["transaction_id"], checker_id="maker.felix", approved=True
+        )
+    await orch.verify_offline_transaction(
+        transaction_id=off_txn["transaction_id"], checker_id="checker.felix", approved=False, remarks="bad"
+    )
+
+    # Stub connection raising NotImplementedError on ledger/outbox SQL exercises safe fallbacks
+    class _MinimalStubConn:
+        async def execute(self, query: str, *args):
+            raise NotImplementedError("unmocked execute")
+
+        async def fetchrow(self, query: str, *args):
+            raise NotImplementedError("unmocked fetchrow")
+
+    stub_conn = _MinimalStubConn()
+    from app.core.models import CallbackSyncRequest
+
+    sync_req = CallbackSyncRequest.from_record(settled, status=TransactionStatus.SUCCESS)
+    await orch._record_ledger_safely(stub_conn, txn_row=settled, new_status=TransactionStatus.SUCCESS)  # type: ignore[arg-type]
+    assert await orch._enqueue_outbox_safely(stub_conn, sync_req=sync_req) is None  # type: ignore[arg-type]
+    await orch._mark_outbox_delivered_safely(stub_conn, transaction_id=gw_txn["transaction_id"], outbox_id=None)  # type: ignore[arg-type]
+    await orch._record_outbox_failure_safely(  # type: ignore[arg-type]
+        stub_conn,
+        transaction_id=gw_txn["transaction_id"],
+        outbox_id=None,
+        attempt_count=0,
+        max_attempts=8,
+        error="stub-err",
+    )

@@ -1,9 +1,9 @@
 # Felix Scope Assessment Report (I-STEM Payment Integration Module)
 
-- **Generated (UTC):** 2026-12-17T05:07:55.883848+00:00
-- **Overall Score:** **99.72 / 100.0**
-- **Aggregate Owned Python Coverage:** **87.44%**
-- **Author Attribution (`felix`):** 36 commits (`109ffe1 fix: cast receipt audit rows from asyncpg Record and align E2E settlement assertions`)
+- **Generated (UTC):** 2026-12-17T05:13:47.943747+00:00
+- **Overall Score:** **100.0 / 100.0**
+- **Aggregate Owned Python Coverage:** **95.94%**
+- **Author Attribution (`felix`):** 37 commits (`9529e69 fix: route INTERSTATE gst_type to IGST_PAYABLE in double-entry ledger`)
 - **Owned Files Total Lines:** 2100 lines across Python, SQL, and documentation
 
 ## Rubric Breakdown
@@ -15,12 +15,12 @@
 | 3. Security & Transaction Precision | 15.0 | 15.0 |
 | 4. Maintainability & Clean Boundaries | 15.0 | 15.0 |
 | 5. Architecture & SOP Documentation | 15.0 | 15.0 |
-| 6. Automated Coverage on Owned Code | 9.72 | 10.0 |
+| 6. Automated Coverage on Owned Code | 10.0 | 10.0 |
 
 ## Detailed Findings
 
 ### 1. Functional Completeness & Accuracy (25.0 / 25.0)
-- Scoped pytest run: 24 passed, 0 failed
+- Scoped pytest run: 25 passed, 0 failed
 - Idempotency parameter-mismatch guard: PASS
 - Selective circuit-breaker tripping: PASS
 
@@ -57,11 +57,11 @@
 - institutional_sop.md documents Maker-Checker & Grant reversal: PASS
 - institutional_sop.md documents circuit-breaker & retry escalation: PASS
 
-### 6. Automated Coverage on Owned Code (9.72 / 10.0)
-- Aggregate owned statement coverage: 87.44% (710/812)
+### 6. Automated Coverage on Owned Code (10.0 / 10.0)
+- Aggregate owned statement coverage: 95.94% (779/812)
 - app/core/exceptions.py: 94.5%
 - app/core/models.py: 100.0%
-- app/core/orchestrator.py: 69.5%
+- app/core/orchestrator.py: 94.5%
 - app/core/resilience.py: 98.8%
 - app/core/state_machine.py: 100.0%
 - app/istem_client/client.py: 89.8%

@@ -6,7 +6,7 @@ configfile: pyproject.toml
 testpaths: tests
 plugins: anyio-4.15.1, asyncio-1.5.0, cov-7.1.0
 asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
-collecting ... collected 98 items
+collecting ... collected 99 items
 
 tests/test_architecture_models_and_registry.py::test_domain_models_and_callback_sync_dto_hydration PASSED [  1%]
 tests/test_architecture_models_and_registry.py::test_adapter_registry_mode_resolution_and_diagnostics PASSED [  2%]
@@ -27,35 +27,36 @@ tests/test_istem_client.py::test_istem_client_auth_token_header_and_form_callbac
 tests/test_istem_client.py::test_fbr_validation_rejects_invalid_invoice_and_gst_split PASSED [ 17%]
 tests/test_istem_client.py::test_orchestrator_save_payment_failure_is_captured_for_retry PASSED [ 18%]
 tests/test_istem_client.py::test_orchestrator_zero_payment_missing_fbr_idempotency_conflict_and_grant_refund PASSED [ 19%]
-tests/test_ledger_and_resilience_e2e.py::test_trial_balance_and_circuits_endpoints PASSED [ 20%]
-tests/test_ledger_and_resilience_e2e.py::test_orchestrator_exposes_ledger_and_circuit_registry PASSED [ 21%]
-tests/test_maker_checker_routes.py::test_maker_checker_pending_verify_and_refund_routes PASSED [ 22%]
-tests/test_maker_checker_routes.py::test_grant_ledger_rejection_restores_available_balance PASSED [ 23%]
-tests/test_maker_checker_routes.py::test_online_gateway_http_api_orders_status_and_refunds PASSED [ 24%]
-tests/test_maker_checker_routes.py::test_auth_modes_api_key_and_hmac_token PASSED [ 25%]
-tests/test_maker_checker_routes.py::test_reconciliation_retry_cap_and_exceptions_endpoint PASSED [ 26%]
-tests/test_maker_checker_routes.py::test_istem_client_fetch_fbr PASSED   [ 27%]
-tests/test_maker_checker_routes.py::test_payment_console_ui_endpoint PASSED [ 28%]
-tests/test_maker_checker_routes.py::test_orchestrator_ledger_outbox_and_worker_drain_in_memory PASSED [ 29%]
-tests/test_reconciliation_and_replay.py::test_replay_guard_timestamp_accepts_supported_formats_and_window_bounds PASSED [ 30%]
-tests/test_reconciliation_and_replay.py::test_replay_guard_timestamp_rejects_malformed_stale_and_future_headers[-400] PASSED [ 31%]
-tests/test_reconciliation_and_replay.py::test_replay_guard_timestamp_rejects_malformed_stale_and_future_headers[not-a-timestamp-400] PASSED [ 32%]
-tests/test_reconciliation_and_replay.py::test_replay_guard_timestamp_rejects_malformed_stale_and_future_headers[-100-400] PASSED [ 33%]
-tests/test_reconciliation_and_replay.py::test_replay_guard_timestamp_rejects_malformed_stale_and_future_headers[1700000000.5-400] PASSED [ 34%]
-tests/test_reconciliation_and_replay.py::test_replay_guard_timestamp_rejects_malformed_stale_and_future_headers[-305-401] PASSED [ 35%]
-tests/test_reconciliation_and_replay.py::test_replay_guard_timestamp_rejects_malformed_stale_and_future_headers[305-401] PASSED [ 36%]
-tests/test_reconciliation_and_replay.py::test_reconcile_endpoint_rejects_non_admin_roles[RESEARCHER] PASSED [ 37%]
-tests/test_reconciliation_and_replay.py::test_reconcile_endpoint_rejects_non_admin_roles[MAKER] PASSED [ 38%]
-tests/test_reconciliation_and_replay.py::test_reconcile_endpoint_rejects_non_admin_roles[CHECKER] PASSED [ 39%]
-tests/test_reconciliation_and_replay.py::test_reconcile_endpoint_rejects_non_admin_roles[GUEST] PASSED [ 40%]
-tests/test_reconciliation_and_replay.py::test_webhook_requires_event_id_and_timestamp_headers[headers0] PASSED [ 41%]
-tests/test_reconciliation_and_replay.py::test_webhook_requires_event_id_and_timestamp_headers[headers1] PASSED [ 42%]
-tests/test_reconciliation_and_replay.py::test_replay_guard_postgres_deduplication_and_stale_rejection SKIPPED [ 43%]
-tests/test_reconciliation_and_replay.py::test_webhook_replay_protection_end_to_end SKIPPED [ 44%]
-tests/test_reconciliation_and_replay.py::test_webhook_invalid_hmac_does_not_consume_event_id_regression SKIPPED [ 45%]
-tests/test_reconciliation_and_replay.py::test_reconcile_empty_db_returns_zero_counts SKIPPED [ 46%]
-tests/test_reconciliation_and_replay.py::test_reconcile_polls_pending_gateway_and_validates_transitions SKIPPED [ 47%]
-tests/test_reconciliation_and_replay.py::test_reconcile_settled_gateway_syncs_success_callback_to_istem SKIPPED [ 48%]
+tests/test_istem_client.py::test_orchestrator_gateway_webhook_failure_branches_and_stub_fallbacks PASSED [ 20%]
+tests/test_ledger_and_resilience_e2e.py::test_trial_balance_and_circuits_endpoints PASSED [ 21%]
+tests/test_ledger_and_resilience_e2e.py::test_orchestrator_exposes_ledger_and_circuit_registry PASSED [ 22%]
+tests/test_maker_checker_routes.py::test_maker_checker_pending_verify_and_refund_routes PASSED [ 23%]
+tests/test_maker_checker_routes.py::test_grant_ledger_rejection_restores_available_balance PASSED [ 24%]
+tests/test_maker_checker_routes.py::test_online_gateway_http_api_orders_status_and_refunds PASSED [ 25%]
+tests/test_maker_checker_routes.py::test_auth_modes_api_key_and_hmac_token PASSED [ 26%]
+tests/test_maker_checker_routes.py::test_reconciliation_retry_cap_and_exceptions_endpoint PASSED [ 27%]
+tests/test_maker_checker_routes.py::test_istem_client_fetch_fbr PASSED   [ 28%]
+tests/test_maker_checker_routes.py::test_payment_console_ui_endpoint PASSED [ 29%]
+tests/test_maker_checker_routes.py::test_orchestrator_ledger_outbox_and_worker_drain_in_memory PASSED [ 30%]
+tests/test_reconciliation_and_replay.py::test_replay_guard_timestamp_accepts_supported_formats_and_window_bounds PASSED [ 31%]
+tests/test_reconciliation_and_replay.py::test_replay_guard_timestamp_rejects_malformed_stale_and_future_headers[-400] PASSED [ 32%]
+tests/test_reconciliation_and_replay.py::test_replay_guard_timestamp_rejects_malformed_stale_and_future_headers[not-a-timestamp-400] PASSED [ 33%]
+tests/test_reconciliation_and_replay.py::test_replay_guard_timestamp_rejects_malformed_stale_and_future_headers[-100-400] PASSED [ 34%]
+tests/test_reconciliation_and_replay.py::test_replay_guard_timestamp_rejects_malformed_stale_and_future_headers[1700000000.5-400] PASSED [ 35%]
+tests/test_reconciliation_and_replay.py::test_replay_guard_timestamp_rejects_malformed_stale_and_future_headers[-305-401] PASSED [ 36%]
+tests/test_reconciliation_and_replay.py::test_replay_guard_timestamp_rejects_malformed_stale_and_future_headers[305-401] PASSED [ 37%]
+tests/test_reconciliation_and_replay.py::test_reconcile_endpoint_rejects_non_admin_roles[RESEARCHER] PASSED [ 38%]
+tests/test_reconciliation_and_replay.py::test_reconcile_endpoint_rejects_non_admin_roles[MAKER] PASSED [ 39%]
+tests/test_reconciliation_and_replay.py::test_reconcile_endpoint_rejects_non_admin_roles[CHECKER] PASSED [ 40%]
+tests/test_reconciliation_and_replay.py::test_reconcile_endpoint_rejects_non_admin_roles[GUEST] PASSED [ 41%]
+tests/test_reconciliation_and_replay.py::test_webhook_requires_event_id_and_timestamp_headers[headers0] PASSED [ 42%]
+tests/test_reconciliation_and_replay.py::test_webhook_requires_event_id_and_timestamp_headers[headers1] PASSED [ 43%]
+tests/test_reconciliation_and_replay.py::test_replay_guard_postgres_deduplication_and_stale_rejection SKIPPED [ 44%]
+tests/test_reconciliation_and_replay.py::test_webhook_replay_protection_end_to_end SKIPPED [ 45%]
+tests/test_reconciliation_and_replay.py::test_webhook_invalid_hmac_does_not_consume_event_id_regression SKIPPED [ 46%]
+tests/test_reconciliation_and_replay.py::test_reconcile_empty_db_returns_zero_counts SKIPPED [ 47%]
+tests/test_reconciliation_and_replay.py::test_reconcile_polls_pending_gateway_and_validates_transitions SKIPPED [ 48%]
+tests/test_reconciliation_and_replay.py::test_reconcile_settled_gateway_syncs_success_callback_to_istem SKIPPED [ 49%]
 tests/test_reconciliation_and_replay.py::test_reconcile_retries_unsynced_callbacks_and_handles_failures SKIPPED [ 50%]
 tests/test_reconciliation_and_replay.py::test_reconcile_endpoint_executes_for_admin_role SKIPPED [ 51%]
 tests/test_repository.py::test_repository_fbr_and_transaction_lifecycle PASSED [ 52%]
@@ -134,13 +135,13 @@ app\config.py                                44     13    70%   13-19, 43-48
 app\core\__init__.py                          0      0   100%
 app\core\exceptions.py                      109      5    95%   63, 65, 103-104, 178
 app\core\models.py                           88      0   100%
-app\core\orchestrator.py                    275     28    90%   163, 325, 329, 336, 340, 385, 402, 449, 582, 608-619, 632, 643-644, 654, 678-680, 693-695, 714, 725-726, 741
+app\core\orchestrator.py                    275      3    99%   402, 632, 654
 app\core\resilience.py                       85      1    99%   46
 app\core\state_machine.py                    34      0   100%
 app\db\__init__.py                            0      0   100%
 app\db\ledger.py                            137      6    96%   77, 128, 158-159, 243, 260
 app\db\outbox.py                             60      0   100%
-app\db\repository.py                         82      7    91%   233-237, 336-340, 345-346, 367
+app\db\repository.py                         82      6    93%   233-237, 336-340, 345-346
 app\istem_client\__init__.py                  0      0   100%
 app\istem_client\client.py                   59      2    97%   47, 53
 app\istem_client\mapper.py                  104      3    97%   53, 87, 93
@@ -159,5 +160,5 @@ app\ui\receipt.py                           209     10    95%   24, 135, 141, 17
 app\ui\routes.py                             21      2    90%   862-863
 app\ui\simulator.py                         145     37    74%   40-45, 64-65, 105, 107-109, 111-112, 136-144, 152-173, 193-194
 -----------------------------------------------------------------------
-TOTAL                                      2610    232    91%
-================= 88 passed, 10 skipped, 2 warnings in 3.56s ==================
+TOTAL                                      2610    206    92%
+================= 89 passed, 10 skipped, 2 warnings in 3.43s ==================
