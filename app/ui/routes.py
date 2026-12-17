@@ -13,70 +13,78 @@ _HTML_PAGE = """<!DOCTYPE html>
   <title>I-STEM Payment Portal</title>
   <style>
     :root {
-      --bg: #f1f5f9;
+      --bg: #f5f8fb;
       --card: #ffffff;
-      --border: #d5dce4;
-      --text: #1e293b;
-      --muted: #64748b;
-      --navy: #1d3f72;
-      --navy-dark: #153059;
-      --green: #1d8f3c;
-      --green-btn: #28a745;
-      --green-dark: #1e7e34;
+      --border: #dce7ef;
+      --text: #29445b;
+      --muted: #60788b;
+      --navy: #1c4073;
+      --navy-dark: #142f57;
+      --sky: #aadaff;
+      --search-tint: #cae8ff;
+      --charcoal: #232c34;
+      --footer-bg: #232c35;
+      --primary-blue: #337ab7;
+      --primary-blue-dark: #286090;
+      --green: #5cb85c;
+      --green-btn: #5cb85c;
+      --green-dark: #4cae4c;
+      --orange: #f1592a;
       --danger: #c94a38;
-      --nav-bg: #dcecfb;
+      --nav-bg: #ffffff;
       --info-bg: #e8f4fd;
-      --info-border: #b6d9f2;
-      --info-text: #164e78;
+      --info-border: #aadaff;
+      --info-text: #1c4073;
+      --shadow: 0 5px 20px rgba(20, 60, 90, 0.06);
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: 'Segoe UI', Arial, sans-serif;
+      font-family: 'Roboto', 'Helvetica Neue', Helvetica, Arial, sans-serif;
       background: var(--bg);
       color: var(--text);
       line-height: 1.45;
     }
     .gov-topbar {
-      background: linear-gradient(90deg, #b8daf7 0%, #98c7f2 100%);
-      color: #0e2d52;
-      padding: 5px 24px;
+      background: var(--sky);
+      color: var(--navy);
+      padding: 6px 24px;
       font-size: 12px;
       font-weight: 600;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      border-bottom: 1px solid #93bfe8;
+      border-bottom: 1px solid #96cbff;
     }
     header {
       background: #ffffff;
       color: var(--navy);
-      padding: 10px 24px;
+      padding: 12px 24px;
       display: flex;
       justify-content: space-between;
       align-items: center;
       flex-wrap: wrap;
       gap: 12px;
-      border-bottom: 1px solid var(--border);
+      border-bottom: 1px solid #eeeeee;
     }
-    .brand-mark { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-    .brand-logo { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; color: #1557a0; line-height: 1; }
-    .brand-logo .stem-accent { color: #e65100; }
+    .brand-mark { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+    .brand-logo { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; color: var(--navy); line-height: 1; }
+    .brand-logo .stem-accent { color: var(--orange); }
     .brand-tag { font-size: 10px; color: var(--muted); font-weight: 600; margin-top: 2px; }
-    header h1 { margin: 0; font-size: 16px; font-weight: 700; color: #102a43; }
+    header h1 { margin: 0; font-size: 17px; font-weight: 700; color: var(--navy); }
     .subhead { color: var(--muted); font-size: 12px; }
     .spec-badge {
       font-size: 12px;
       font-weight: 600;
       background: #f8fafc;
       color: var(--navy);
-      border: 1px solid #c5d3e3;
-      padding: 4px 10px;
+      border: 1px solid var(--border);
+      padding: 5px 10px;
       border-radius: 4px;
     }
     .nav-strip {
       background: var(--nav-bg);
-      border-bottom: 1px solid #b8d3ed;
+      border-bottom: 1px solid #eeeeee;
       padding: 8px 0;
     }
     .mode-bar, .page-wrap {
@@ -91,12 +99,12 @@ _HTML_PAGE = """<!DOCTYPE html>
       flex-wrap: wrap;
       gap: 8px;
     }
-    .page-wrap { margin: 16px auto 40px; }
-    .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .page-wrap { margin: 18px auto 36px; }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
     .tab-btn {
       background: #ffffff;
-      color: #102a43;
-      border: 1px solid #b5c9de;
+      color: var(--navy);
+      border: 1px solid var(--border);
       padding: 7px 14px;
       border-radius: 4px;
       font-size: 13px;
@@ -107,21 +115,21 @@ _HTML_PAGE = """<!DOCTYPE html>
     .nav-links { display: flex; gap: 6px; flex-wrap: wrap; }
     .nav-links a {
       background: #ffffff;
-      color: var(--navy);
-      border: 1px solid #b5c9de;
+      color: #505050;
+      border: 1px solid var(--border);
       padding: 6px 11px;
       border-radius: 4px;
       text-decoration: none;
       font-size: 12px;
-      font-weight: 600;
+      font-weight: 500;
     }
-    .nav-links a:hover { background: #f0f6fc; border-color: var(--navy); }
+    .nav-links a:hover { background: var(--search-tint); color: var(--navy); border-color: var(--sky); }
     .hidden { display: none !important; }
 
-    /* Quick FBR Bar + Horizontal Progress Tracker */
+    /* Quick FBR Bar (#cae8ff matching .header_search_form) + Circular Stepwizard */
     .quick-bar {
-      background: #ffffff;
-      border: 1px solid var(--border);
+      background: var(--search-tint);
+      border: 1px solid var(--sky);
       border-radius: 6px;
       padding: 12px 16px;
       display: flex;
@@ -129,72 +137,81 @@ _HTML_PAGE = """<!DOCTYPE html>
       align-items: flex-end;
       justify-content: space-between;
       gap: 12px;
-      margin-bottom: 12px;
+      margin-bottom: 14px;
     }
     .quick-inputs { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
     .quick-inputs .field { min-width: 170px; }
     .preset-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     .chip-btn {
-      background: #f8fafc;
+      background: #ffffff;
       color: var(--navy);
-      border: 1px solid #cbd5e1;
+      border: 1px solid var(--sky);
       border-radius: 999px;
       padding: 6px 12px;
       font-size: 12px;
       font-weight: 600;
       cursor: pointer;
     }
-    .chip-btn:hover { background: #e8f1fb; border-color: var(--navy); }
+    .chip-btn:hover { background: var(--navy); color: #ffffff; border-color: var(--navy); }
 
     .stepper {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-      gap: 8px;
-      margin-bottom: 14px;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 10px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px 14px;
+      margin-bottom: 16px;
     }
     .step-item {
-      background: #e2e8f0;
-      color: #475569;
-      border: 1px solid #cbd5e1;
-      border-radius: 4px;
-      padding: 7px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: #f8fafc;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 15px;
+      padding: 6px 12px;
       font-size: 12px;
       font-weight: 700;
       text-align: center;
     }
-    .step-item.active { background: var(--navy); color: #ffffff; border-color: var(--navy); }
+    .step-item.active { background: var(--primary-blue); color: #ffffff; border-color: var(--primary-blue); }
     .step-item.done { background: var(--green); color: #ffffff; border-color: var(--green-dark); }
 
     .checkout-grid {
       display: grid;
       grid-template-columns: 1.12fr 1fr;
-      gap: 16px;
+      gap: 18px;
       align-items: start;
     }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 6px;
+      border-radius: 8px;
+      box-shadow: var(--shadow);
       padding: 16px;
-      margin-bottom: 14px;
+      margin-bottom: 16px;
     }
     .card h2 {
       margin: -16px -16px 14px;
-      padding: 9px 16px;
+      padding: 10px 16px;
       font-size: 14px;
       font-weight: 600;
       background: var(--navy);
       color: #ffffff;
-      border-radius: 5px 5px 0 0;
+      border-radius: 7px 7px 0 0;
       display: flex;
       justify-content: space-between;
       align-items: center;
     }
     .hero-pay {
-      background: #f8fafc;
-      border: 1px solid #cbd5e1;
+      background: var(--bg);
+      border: 1px solid var(--sky);
       border-left: 4px solid var(--navy);
-      border-radius: 4px;
+      border-radius: 6px;
       padding: 12px 14px;
       display: flex;
       justify-content: space-between;
@@ -213,9 +230,9 @@ _HTML_PAGE = """<!DOCTYPE html>
     .method-pill {
       background: #ffffff;
       color: var(--text);
-      border: 1px solid #cbd5e1;
+      border: 1px solid var(--border);
       border-radius: 5px;
-      padding: 9px 10px;
+      padding: 10px 12px;
       text-align: left;
       cursor: pointer;
     }
@@ -235,19 +252,20 @@ _HTML_PAGE = """<!DOCTYPE html>
       margin-bottom: 12px;
     }
     .kv-label { color: var(--muted); font-weight: 600; }
-    .kv-val { color: #0f172a; font-weight: 600; }
+    .kv-val { color: var(--navy); font-weight: 600; }
 
-    label { display: block; font-size: 12px; font-weight: 600; color: #334155; margin-top: 8px; }
+    label { display: block; font-size: 12px; font-weight: 600; color: var(--text); margin-top: 8px; }
     .field label { margin-top: 0; }
     input, select, textarea {
       width: 100%;
       margin-top: 4px;
       padding: 7px 10px;
-      border: 1px solid #cbd5e1;
+      border: 1px solid var(--sky);
       border-radius: 4px;
       font: inherit;
       font-size: 13px;
       background: #ffffff;
+      color: var(--navy);
     }
     textarea { font-family: ui-monospace, Consolas, monospace; min-height: 110px; }
     .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -274,8 +292,8 @@ _HTML_PAGE = """<!DOCTYPE html>
     }
     button:hover { opacity: 0.93; }
     button.primary-pay { width: 100%; padding: 11px 16px; font-size: 14px; margin-top: 12px; }
-    button.secondary { background: var(--navy); border-color: var(--navy-dark); }
-    button.ghost { background: #ffffff; color: var(--navy); border-color: #cbd5e1; }
+    button.secondary { background: var(--primary-blue); border-color: var(--primary-blue-dark); }
+    button.ghost { background: #ffffff; color: var(--navy); border-color: var(--border); }
     button.approve { background: var(--green-btn); border-color: var(--green-dark); }
     button.reject { background: var(--danger); border-color: #a93226; }
 
@@ -294,7 +312,7 @@ _HTML_PAGE = """<!DOCTYPE html>
       padding: 10px 12px;
       border-radius: 4px;
       font-size: 13px;
-      border: 1px solid #cbd5e1;
+      border: 1px solid var(--border);
       background: #f8fafc;
     }
     .status-banner.ok { background: #eaf7ed; border-color: #b7e1c2; color: #155724; }
@@ -308,27 +326,28 @@ _HTML_PAGE = """<!DOCTYPE html>
       margin-top: 10px;
       font-size: 12px;
       font-weight: 600;
-      color: #475569;
+      color: var(--text);
     }
     .ack-row input { width: auto; margin: 0; }
     details {
       margin-top: 12px;
-      border: 1px solid #e2e8f0;
+      border: 1px solid var(--border);
       border-radius: 4px;
       padding: 8px 10px;
-      background: #f8fafc;
+      background: var(--bg);
     }
     summary { cursor: pointer; font-size: 12px; font-weight: 700; color: var(--navy); }
 
     table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-    th, td { text-align: left; padding: 7px 9px; border: 1px solid #dee2e6; vertical-align: middle; }
-    th { background: #263238; color: #ffffff; font-size: 12px; }
+    th, td { text-align: left; padding: 8px 10px; border: 1px solid #e4e4e4; vertical-align: middle; }
+    th { background: var(--charcoal); color: #ffffff; font-size: 12px; }
+    tbody tr:nth-child(even) { background: #f9f9f9; }
     td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 
     .pill {
       display: inline-block;
-      padding: 2px 8px;
-      border-radius: 3px;
+      padding: 3px 9px;
+      border-radius: 10px;
       font-size: 11px;
       font-weight: 700;
       background: #e2e8f0;
@@ -340,20 +359,20 @@ _HTML_PAGE = """<!DOCTYPE html>
 
     .qr-box {
       border: 1px solid var(--border);
-      border-radius: 5px;
+      border-radius: 6px;
       padding: 14px;
       text-align: center;
       margin-top: 12px;
       background: #f8fafc;
     }
-    .qr-box img { display: block; margin: 0 auto 8px; border: 1px solid #dee2e6; background: #ffffff; }
+    .qr-box img { display: block; margin: 0 auto 8px; border: 2px solid var(--navy); background: #ffffff; }
     .upi-apps { display: flex; justify-content: center; flex-wrap: wrap; gap: 5px; margin: 6px 0; }
     .app-chip {
       font-size: 11px;
       font-weight: 700;
       background: #ffffff;
       color: var(--navy);
-      border: 1px solid #b8cde5;
+      border: 1px solid var(--sky);
       padding: 2px 7px;
       border-radius: 3px;
     }
@@ -372,31 +391,32 @@ _HTML_PAGE = """<!DOCTYPE html>
     .kpi-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 12px;
-      margin-bottom: 14px;
+      gap: 14px;
+      margin-bottom: 16px;
     }
     .kpi-card {
       background: #ffffff;
       border: 1px solid var(--border);
       border-top: 3px solid var(--navy);
-      border-radius: 5px;
-      padding: 12px 14px;
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+      padding: 14px;
     }
     .kpi-card .k-label { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; }
-    .kpi-card .k-val { font-size: 20px; font-weight: 800; color: var(--navy); margin-top: 4px; }
+    .kpi-card .k-val { font-size: 22px; font-weight: 800; color: var(--navy); margin-top: 4px; }
     .kpi-card .k-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
 
     .fbr-summary {
       background: #f8fafc;
-      border: 1px solid #cbd5e1;
-      border-radius: 5px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
       padding: 12px;
       margin-top: 12px;
       font-size: 13px;
     }
     .summary-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 12px; }
     pre {
-      background: #1e293b;
+      background: var(--charcoal);
       color: #f1f5f9;
       padding: 10px;
       border-radius: 4px;
@@ -405,6 +425,19 @@ _HTML_PAGE = """<!DOCTYPE html>
       margin: 8px 0 0;
       max-height: 240px;
     }
+    .istem-footer {
+      background: var(--footer-bg);
+      color: #ffffff;
+      padding: 14px 24px;
+      font-size: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 28px;
+    }
+    .istem-footer a { color: var(--sky); text-decoration: none; font-weight: 600; }
     .muted { color: var(--muted); font-size: 12px; }
     @media (max-width: 760px) {
       .checkout-grid { grid-template-columns: 1fr; }
@@ -1468,6 +1501,10 @@ _HTML_PAGE = """<!DOCTYPE html>
     newIdemKey();
     loadUserFbr();
   </script>
+  <footer class="istem-footer">
+    <span>I-STEM · Office of the Principal Scientific Adviser, Government of India</span>
+    <span>Open-Source Payment Module (GPL-3.0) · <a href="/docs" target="_blank">Spec v1.0 API</a></span>
+  </footer>
 </body>
 </html>
 """
