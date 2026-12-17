@@ -13,54 +13,72 @@ _HTML_PAGE = """<!DOCTYPE html>
   <title>I-STEM User Payment Portal &amp; Console</title>
   <style>
     :root {
-      --bg: #f4f7fb;
+      --bg: #f3f6f9;
       --card: #ffffff;
-      --border: #d8e2ef;
-      --text: #0f172a;
-      --muted: #475569;
-      --accent: #0b2545;
-      --teal: #0d9488;
-      --nav-bg: #e8f1fa;
-      --accent-soft: #eff6ff;
-      --ok: #15803d;
-      --warn: #b45309;
-      --err: #b91c1c;
+      --border: #cfd8e3;
+      --text: #212529;
+      --muted: #5a6772;
+      --navy: #1f4e8c;
+      --navy-dark: #163a6b;
+      --green: #28a745;
+      --green-dark: #218838;
+      --red: #c9302c;
+      --nav-bg: #e7f0fa;
+      --info-bg: #d9edf7;
+      --info-border: #bce8f1;
+      --info-text: #245269;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: 'Segoe UI', Roboto, system-ui, sans-serif;
+      font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
       background: var(--bg);
       color: var(--text);
       line-height: 1.45;
     }
+    .gov-topbar {
+      background: linear-gradient(90deg, #1b4f8c 0%, #3a85c7 100%);
+      color: #ffffff;
+      padding: 5px 24px;
+      font-size: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
     header {
       background: #ffffff;
-      color: var(--accent);
-      border-bottom: 3px solid var(--teal);
-      padding: 14px 24px;
+      color: var(--navy);
+      border-bottom: 2px solid var(--navy);
+      padding: 12px 24px;
       display: flex;
       justify-content: space-between;
       align-items: center;
       flex-wrap: wrap;
       gap: 12px;
-      box-shadow: 0 2px 8px rgba(11, 37, 69, 0.06);
     }
-    header h1 { margin: 0; font-size: 19px; color: var(--accent); }
+    .brand-mark { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+    .brand-logo {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: #1557a0;
+    }
+    .brand-logo .stem-accent { color: #e65100; }
+    header h1 { margin: 0; font-size: 17px; font-weight: 600; color: #1a2a3a; }
     .subhead { color: var(--muted); font-size: 12px; }
     .spec-badge {
       font-size: 12px;
-      font-weight: 700;
-      background: #e6fffa;
-      color: #0f766e;
-      border: 1px solid #99f6e4;
-      padding: 5px 10px;
-      border-radius: 999px;
+      font-weight: 600;
+      background: #eef4fb;
+      color: var(--navy);
+      border: 1px solid #b8cde5;
+      padding: 4px 10px;
+      border-radius: 4px;
     }
     .nav-strip {
       background: var(--nav-bg);
-      border-bottom: 1px solid #c8dbee;
-      padding: 10px 0;
+      border-bottom: 1px solid #c5d9ed;
+      padding: 8px 0;
     }
     .mode-bar {
       max-width: 1140px;
@@ -72,129 +90,147 @@ _HTML_PAGE = """<!DOCTYPE html>
       flex-wrap: wrap;
       gap: 10px;
     }
-    .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
     .tab-btn {
       background: #ffffff;
-      color: var(--accent);
+      color: var(--navy);
       border: 1px solid #b6cbe2;
-      padding: 8px 15px;
-      border-radius: 8px;
+      padding: 7px 14px;
+      border-radius: 4px;
       font-weight: 600;
       cursor: pointer;
     }
     .tab-btn.active {
-      background: var(--accent);
+      background: var(--navy);
       color: #ffffff;
-      border-color: var(--accent);
+      border-color: var(--navy);
     }
     .nav-links a {
-      color: var(--accent);
+      color: var(--navy);
       text-decoration: none;
       margin-left: 14px;
       font-size: 13px;
       font-weight: 600;
     }
-    .nav-links a:hover { color: var(--teal); text-decoration: underline; }
+    .nav-links a:hover { color: #0f3566; text-decoration: underline; }
     .grid {
       max-width: 1140px;
-      margin: 18px auto 40px;
+      margin: 14px auto 36px;
       padding: 0 16px;
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
-      gap: 16px;
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      gap: 14px;
     }
     .hidden { display: none !important; }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 18px;
-      box-shadow: 0 2px 10px rgba(15, 44, 89, 0.08);
+      border-radius: 4px;
+      padding: 16px;
     }
     .card.wide { grid-column: 1 / -1; }
-    h2 { margin: 0 0 10px; font-size: 16px; color: var(--accent); }
-    label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-top: 8px; }
+    h2 {
+      margin: -16px -16px 12px;
+      padding: 9px 14px;
+      font-size: 14px;
+      font-weight: 600;
+      background: var(--navy);
+      color: #ffffff;
+      border-radius: 3px 3px 0 0;
+    }
+    .section-band {
+      margin: 14px 0 8px;
+      padding: 8px 12px;
+      font-size: 14px;
+      font-weight: 600;
+      background: #263238;
+      color: #ffffff;
+      border-radius: 3px;
+    }
+    label { display: block; font-size: 12px; font-weight: 600; color: #343a40; margin-top: 8px; }
     input, select, textarea {
       width: 100%;
       margin-top: 4px;
-      padding: 8px 10px;
-      border: 1px solid var(--border);
-      border-radius: 6px;
+      padding: 7px 10px;
+      border: 1px solid #ced4da;
+      border-radius: 4px;
       font: inherit;
       font-size: 13px;
+      background: #ffffff;
     }
     textarea { font-family: ui-monospace, Consolas, monospace; min-height: 120px; }
     .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
     button {
-      background: var(--teal);
+      background: var(--green);
       color: #ffffff;
-      border: 0;
-      border-radius: 6px;
-      padding: 9px 14px;
+      border: 1px solid var(--green-dark);
+      border-radius: 4px;
+      padding: 7px 13px;
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
     }
-    button.secondary { background: var(--accent); }
-    button.approve { background: var(--ok); }
-    button.reject { background: var(--err); }
+    button:hover { opacity: 0.92; }
+    button.secondary { background: var(--navy); border-color: var(--navy-dark); }
+    button.approve { background: var(--green); border-color: var(--green-dark); }
+    button.reject { background: var(--red); border-color: #ac2925; }
     .info-panel {
-      background: #f8fafc;
-      border: 1px solid var(--border);
-      border-left: 4px solid var(--teal);
-      border-radius: 6px;
+      background: var(--info-bg);
+      border: 1px solid var(--info-border);
+      color: var(--info-text);
+      border-radius: 4px;
       padding: 10px 12px;
       margin-top: 10px;
       font-size: 12px;
     }
-    .info-panel table { margin-top: 6px; font-size: 12px; }
-    .info-panel th, .info-panel td { padding: 4px 6px; }
+    .info-panel table { margin-top: 6px; font-size: 12px; background: #ffffff; border: 1px solid #bce8f1; }
+    .info-panel th, .info-panel td { padding: 5px 8px; border-bottom: 1px solid #d9edf7; }
     .upi-apps { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin: 8px 0 6px; }
     .app-chip {
       font-size: 11px;
       font-weight: 700;
-      background: #eef4fb;
-      color: var(--accent);
-      border: 1px solid #c8dbee;
+      background: #ffffff;
+      color: var(--navy);
+      border: 1px solid #b8cde5;
       padding: 2px 8px;
-      border-radius: 999px;
+      border-radius: 3px;
     }
     .stepper {
       max-width: 1140px;
-      margin: 14px auto 0;
+      margin: 12px auto 0;
       padding: 0 16px;
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      gap: 8px;
+      gap: 4px;
     }
     .step-item {
-      background: #ffffff;
-      border: 1px solid var(--border);
-      border-top: 3px solid #cbd5e1;
-      border-radius: 8px;
+      background: #e9eef4;
+      border: 1px solid #cfd8e3;
+      border-radius: 3px;
       padding: 8px 10px;
       font-size: 12px;
       font-weight: 600;
-      color: var(--muted);
+      color: #495057;
     }
     .step-item.active {
-      border-top-color: var(--teal);
-      color: var(--accent);
-      background: #f0fdfa;
+      background: var(--navy);
+      border-color: var(--navy-dark);
+      color: #ffffff;
     }
     .step-item.done {
-      border-top-color: var(--ok);
-      color: var(--ok);
+      background: var(--green);
+      border-color: var(--green-dark);
+      color: #ffffff;
     }
     .warn-note {
       margin-top: 8px;
       padding: 8px 10px;
-      background: #fffbeb;
-      border: 1px solid #fde68a;
-      border-radius: 6px;
+      background: #fcf8e3;
+      border: 1px solid #faebcc;
+      border-radius: 4px;
       font-size: 12px;
-      color: #92400e;
+      color: #66512c;
     }
     .ack-row {
       display: flex;
@@ -206,9 +242,9 @@ _HTML_PAGE = """<!DOCTYPE html>
     }
     .ack-row input { width: auto; margin-top: 3px; }
     .fbr-summary {
-      background: var(--accent-soft);
-      border: 1px solid #bfdbfe;
-      border-radius: 8px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 4px;
       padding: 12px;
       margin-top: 10px;
       font-size: 13px;
@@ -219,24 +255,26 @@ _HTML_PAGE = """<!DOCTYPE html>
       gap: 6px 12px;
     }
     .total-amount {
-      font-size: 20px;
+      font-size: 18px;
       font-weight: 700;
-      color: #0b2545;
+      color: var(--navy);
       margin-top: 8px;
+      padding-top: 6px;
+      border-top: 1px solid var(--border);
     }
     .qr-box {
-      border: 1px dashed #94a3b8;
-      border-radius: 10px;
-      padding: 16px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 14px;
       text-align: center;
       margin-top: 12px;
-      background: #fafafa;
+      background: #f8fafc;
     }
     .qr-box img {
       display: block;
       margin: 0 auto 10px;
-      border: 1px solid #e5e7eb;
-      border-radius: 6px;
+      border: 1px solid #dee2e6;
+      border-radius: 3px;
       background: #ffffff;
     }
     .upi-uri {
@@ -247,43 +285,50 @@ _HTML_PAGE = """<!DOCTYPE html>
       background: #ffffff;
       padding: 6px 8px;
       border: 1px solid var(--border);
-      border-radius: 6px;
+      border-radius: 3px;
       margin-top: 8px;
     }
     pre {
-      background: #0f172a;
-      color: #e2e8f0;
-      padding: 12px;
-      border-radius: 6px;
+      background: #1e293b;
+      color: #f1f5f9;
+      padding: 10px;
+      border-radius: 4px;
       overflow-x: auto;
       font-size: 12px;
       margin: 10px 0 0;
       max-height: 260px;
     }
     table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
-    th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
-    th { color: var(--muted); font-size: 12px; }
+    th, td { text-align: left; padding: 8px; border: 1px solid #dee2e6; vertical-align: top; }
+    th { background: #263238; color: #ffffff; font-size: 12px; }
     .pill {
       display: inline-block;
-      padding: 3px 10px;
-      border-radius: 999px;
+      padding: 2px 8px;
+      border-radius: 3px;
       font-size: 11px;
       font-weight: 700;
-      background: #e5e7eb;
+      background: #e9ecef;
     }
-    .pill.SUCCESS { background: #dcfce7; color: var(--ok); }
-    .pill.FAILED, .pill.REVERSED { background: #fee2e2; color: var(--err); }
-    .pill.PENDING_VERIFICATION, .pill.PENDING_GATEWAY { background: #fef3c7; color: var(--warn); }
+    .pill.SUCCESS { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+    .pill.FAILED, .pill.REVERSED { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+    .pill.PENDING_VERIFICATION, .pill.PENDING_GATEWAY { background: #fff3cd; color: #856404; border: 1px solid #ffeeba; }
     .muted { color: var(--muted); font-size: 12px; }
   </style>
 </head>
 <body>
+  <div class="gov-topbar">
+    <span>Indian Science Technology and Engineering facilities Map (I-STEM)</span>
+    <span>Office of the Principal Scientific Adviser to the Government of India (Sandbox)</span>
+  </div>
   <header>
     <div>
-      <h1>I-STEM Facility Booking Payment Portal</h1>
-      <div class="subhead">Researcher UPI QR Checkout, Institutional Tariff &amp; Requisition Reference, Grant Wallet, &amp; Maker-Checker Verification</div>
+      <div class="brand-mark">
+        <span class="brand-logo">I-<span class="stem-accent">S</span>TEM</span>
+        <h1>I-STEM Facility Booking Payment Portal</h1>
+      </div>
+      <div class="subhead">Linking Researchers and Resources | Institutional Facility Checkout, Grant Ledger, &amp; Maker-Checker Verification</div>
     </div>
-    <div class="spec-badge">Spec v1.0 Sandbox Mode</div>
+    <div class="spec-badge">Sandbox API Spec v1.0</div>
   </header>
 
   <div class="nav-strip">
@@ -324,15 +369,15 @@ _HTML_PAGE = """<!DOCTYPE html>
       </div>
       <div class="actions">
         <button type="button" onclick="loadUserFbr()">Load Booking Details</button>
-        <button type="button" class="secondary" onclick="seedAndLoadFbr('INTRASTATE')">Seed Sample FBR</button>
-        <button type="button" class="secondary" onclick="seedAndLoadFbr('INTERSTATE')">Seed Interstate (IGST)</button>
-        <button type="button" class="secondary" onclick="seedAndLoadFbr('ZERO')">Seed Internal ₹0</button>
+        <button type="button" class="secondary" onclick="seedAndLoadFbr('INTRASTATE')">External Academic Sample</button>
+        <button type="button" class="secondary" onclick="seedAndLoadFbr('INTERSTATE')">Industry Interstate Sample</button>
+        <button type="button" class="secondary" onclick="seedAndLoadFbr('ZERO')">Internal Waiver Sample (₹0)</button>
       </div>
       <div id="usrFbrCard" class="fbr-summary">
         Loading booking <code>9999000123</code>...
       </div>
 
-      <h2 style="margin-top:18px;">2. Choose Payment Method &amp; Requisition Details</h2>
+      <div class="section-band">2. Choose Payment Method &amp; Requisition Details</div>
       <div class="row">
         <div>
           <label>Analysis / Facility Type</label>
@@ -353,18 +398,18 @@ _HTML_PAGE = """<!DOCTYPE html>
           <input id="usrSampleNature" value="Solid Powder / Non-Hazardous" />
         </div>
       </div>
-      <label>Billing For</label>
+      <label>Billed To</label>
       <select id="usrBillingFor">
         <option value="Logged-in User">Logged-in User</option>
-        <option value="Funded Project (PI)">Funded Project (PI)</option>
+        <option value="Funded Project (PI)">Funded Project (Principal Investigator)</option>
         <option value="Sponsoring Organization">Sponsoring Organization</option>
       </select>
       <label>Payment Option</label>
       <select id="usrMethodSelect" onchange="toggleUserMethodFields()">
-        <option value="UPI_QR">Online Gateway (UPI QR Code / Scan &amp; Pay)</option>
-        <option value="GRANT">Institutional Grant / Department Fund (CREDIT_NOTE)</option>
-        <option value="OFFLINE_BANK">Offline Bank Transfer (NEFT / RTGS / DD / PO)</option>
-        <option value="ZERO">Internal Department Waiver (0.00 INR ZERO_PAYMENT)</option>
+        <option value="UPI_QR">Online Payment Gateway (UPI QR / Scan &amp; Pay)</option>
+        <option value="GRANT">Institutional Grant / Department Credit Note</option>
+        <option value="OFFLINE_BANK">Offline Bank Transfer (NEFT, RTGS, Demand Draft, or Purchase Order)</option>
+        <option value="ZERO">Internal Department Waiver (No Fee Payable)</option>
       </select>
 
       <div id="usrGrantBox" class="hidden">
@@ -374,29 +419,29 @@ _HTML_PAGE = """<!DOCTYPE html>
       <div id="usrBankBox" class="hidden">
         <div class="row">
           <div>
-            <label>Offline Instrument</label>
+            <label>Payment Instrument Type</label>
             <select id="usrOfflineMethod">
-              <option value="NEFT_RTGS">NEFT_RTGS</option>
-              <option value="DEMAND_DRAFT">DEMAND_DRAFT</option>
-              <option value="PURCHASE_ORDER">PURCHASE_ORDER</option>
+              <option value="NEFT_RTGS">NEFT / RTGS Bank Transfer</option>
+              <option value="DEMAND_DRAFT">Demand Draft (DD)</option>
+              <option value="PURCHASE_ORDER">Institutional Purchase Order (PO)</option>
             </select>
           </div>
           <div>
-            <label>UTR / DD No. / Cash Slip Reference</label>
+            <label>UTR / Demand Draft No. / Receipt Reference</label>
             <input id="usrBankRef" value="SBIN26329123456" />
           </div>
         </div>
         <div class="info-panel">
-          <strong>Synthetic Host Institution Payee Details (Configure via Institution Settings)</strong>
+          <strong>Host Institution Payee Bank Details (Sample Placeholder)</strong>
           <table>
             <tbody>
-              <tr><td><strong>Payee Account</strong></td><td>Host Central Research Facility Trust (Synthetic)</td></tr>
+              <tr><td><strong>Payee Account</strong></td><td>Host Central Research Facility Trust (Sample)</td></tr>
               <tr><td><strong>Account / IFSC</strong></td><td><code>0000001234567890</code> / <code>SBIN0000001</code></td></tr>
               <tr><td><strong>SWIFT / MICR</strong></td><td><code>SBININBBXXX</code> / <code>000000001</code></td></tr>
             </tbody>
           </table>
           <div style="margin-top:6px;">
-            <strong>Physical Sample Parcel Note:</strong> Write <em>Type of Analysis</em>, <em>FBR Number</em>, and <em>No. of Samples</em> on the dispatch envelope before sending samples to the facility office.
+            <strong>Sample Parcel Instructions:</strong> Write <em>Type of Analysis</em>, <em>Booking Record Number</em>, and <em>Number of Samples</em> clearly on the dispatch envelope before sending samples to the facility office.
           </div>
         </div>
       </div>
@@ -665,6 +710,39 @@ _HTML_PAGE = """<!DOCTYPE html>
 
     let activeQrTxn = null;
 
+    const STATUS_LABELS = {
+      PENDING_GATEWAY: "Awaiting Online Payment",
+      PENDING_VERIFICATION: "Pending Finance Verification",
+      SUCCESS: "Paid & Confirmed",
+      FAILED: "Payment Failed",
+      CANCELLED: "Cancelled",
+      REVERSED: "Refunded / Reversed"
+    };
+    const CATEGORY_LABELS = {
+      EXTERNAL_ACADEMIC: "External Academic User",
+      INTERNAL_SAME_DEPT: "Internal Department User",
+      INTERNAL_DIFF_DEPT: "Internal (Other Department)",
+      INDUSTRY: "Industry User",
+      NATIONAL_LAB: "National Research Lab",
+      STARTUP: "Start-up Enterprise",
+      INTERNATIONAL: "International User"
+    };
+    const STAGE_LABELS = {
+      SLOT_ALLOCATED: "Slot Allocated",
+      PENDING: "Pending Review",
+      EXECUTED: "Analysis Completed"
+    };
+    const GST_LABELS = {
+      INTRASTATE: "Intrastate (CGST + SGST)",
+      INTERSTATE: "Interstate (IGST)"
+    };
+    const MODE_LABELS = {
+      GATEWAY: "Online Payment Gateway",
+      OFFLINE: "Offline / Institutional Transfer",
+      ZERO_PAYMENT: "Internal Fee Waiver (No Fee)"
+    };
+    function labelOf(map, key) { return map[key] || key || "-"; }
+
     function setUserStep(stepNum) {
       for (let i = 1; i <= 4; i++) {
         const el = document.getElementById(`stp${i}`);
@@ -727,7 +805,7 @@ _HTML_PAGE = """<!DOCTYPE html>
         }
       });
       if (res.status !== 200) {
-        box.innerHTML = `<span style="color:var(--err);">Could not load FBR ${fbrNo} (HTTP ${res.status}). Click "Seed Sample FBR".</span>`;
+        box.innerHTML = `<span style="color:var(--err);">Could not load booking ${fbrNo} (HTTP ${res.status}). Click "External Academic Sample".</span>`;
         return;
       }
       const f = res.body.fbr;
@@ -739,23 +817,26 @@ _HTML_PAGE = """<!DOCTYPE html>
       const usageUnits = rp.usage_units ?? "-";
       const addlAmt = rp.additional_amount || "0.00";
       const discAmt = rp.discount_amount || "0.00";
+      const catLabel = labelOf(CATEGORY_LABELS, f.user_cat);
+      const stageLabel = labelOf(STAGE_LABELS, f.fbr_stage);
+      const gstLabel = labelOf(GST_LABELS, f.gst_type);
       const latestTxn = (res.body.transactions && res.body.transactions[0]) || null;
       box.innerHTML = `
         <div class="summary-grid">
-          <div><strong>FBR / Equipment:</strong> ${f.fbr_number} (#${f.equip_id})</div>
-          <div><strong>Stage:</strong> ${f.fbr_stage}</div>
-          <div><strong>Booking Ref:</strong> ${f.request_id}</div>
-          <div><strong>User Category:</strong> ${f.user_cat}</div>
+          <div><strong>Booking / Equipment:</strong> ${f.fbr_number} (#${f.equip_id})</div>
+          <div><strong>Booking Stage:</strong> ${stageLabel}</div>
+          <div><strong>Request ID:</strong> ${f.request_id}</div>
+          <div><strong>User Category:</strong> ${catLabel}</div>
           <div><strong>Usage Rate:</strong> ₹${rateUnit} x ${usageUnits} units</div>
-          <div><strong>Addl / Discount:</strong> ₹${addlAmt} / ₹${discAmt}</div>
-          <div><strong>Base Amount:</strong> ₹${f.base_amount}</div>
-          <div><strong>GST (${f.gst_type}):</strong> ₹${f.gst_amount}</div>
-          <div><strong>Billing State / GSTIN:</strong> ${f.user_gstin || "Unregistered"}</div>
-          <div><strong>TDS Receivable:</strong> ₹${f.tds_amount || "0.00"}</div>
+          <div><strong>Additional / Discount:</strong> ₹${addlAmt} / ₹${discAmt}</div>
+          <div><strong>Base Charge:</strong> ₹${f.base_amount}</div>
+          <div><strong>Tax (${gstLabel}):</strong> ₹${f.gst_amount}</div>
+          <div><strong>Billing GSTIN:</strong> ${f.user_gstin || "Not Provided"}</div>
+          <div><strong>TDS Credit:</strong> ₹${f.tds_amount || "0.00"}</div>
         </div>
-        <div class="total-amount">Total Payable (Incl. GST): ₹${f.total_payable}</div>
-        <div class="warn-note">Category Accuracy Check: ensure <strong>${f.user_cat}</strong> matches your registered I-STEM user profile to prevent requisition rejection.</div>
-        ${latestTxn ? `<div class="muted" style="margin-top:6px;">Latest Attempt: <code>${latestTxn.trans_ref_id}</code> <span class="pill ${latestTxn.status}">${latestTxn.status}</span></div>` : ""}
+        <div class="total-amount">Total Payable (Including GST): ₹${f.total_payable}</div>
+        <div class="warn-note">Category Accuracy Check: Please ensure <strong>${catLabel}</strong> matches your registered I-STEM user profile to prevent requisition rejection.</div>
+        ${latestTxn ? `<div class="muted" style="margin-top:6px;">Latest Attempt: <code>${latestTxn.trans_ref_id}</code> <span class="pill ${latestTxn.status}">${labelOf(STATUS_LABELS, latestTxn.status)}</span></div>` : ""}
       `;
       if (latestTxn && latestTxn.status === "SUCCESS") setUserStep(4);
       else if (latestTxn) setUserStep(3);
@@ -878,16 +959,16 @@ _HTML_PAGE = """<!DOCTYPE html>
       const receiptEl = document.getElementById("usrReceipt");
       receiptEl.classList.remove("hidden");
       receiptEl.innerHTML = `
-        <div><strong>Transaction Receipt</strong> <span class="pill ${txn.status}">${txn.status}</span></div>
+        <div><strong>Transaction Receipt</strong> <span class="pill ${txn.status}">${labelOf(STATUS_LABELS, txn.status)}</span></div>
         <div class="summary-grid" style="margin-top:8px;">
-          <div><strong>Txn Ref:</strong> ${txn.trans_ref_id}</div>
-          <div><strong>Amount:</strong> ₹${txn.amount_paid}</div>
-          <div><strong>Mode:</strong> ${txn.payment_mode}</div>
-          <div><strong>Fund Ref:</strong> ${txn.fund_ref_no || "-"}</div>
-          <div><strong>I-STEM Synced:</strong> ${txn.istem_synced}</div>
-          <div><strong>Attempts:</strong> ${txn.istem_sync_attempts}</div>
+          <div><strong>Transaction Reference:</strong> ${txn.trans_ref_id}</div>
+          <div><strong>Amount Paid:</strong> ₹${txn.amount_paid}</div>
+          <div><strong>Payment Method:</strong> ${labelOf(MODE_LABELS, txn.payment_mode)}</div>
+          <div><strong>Bank / Grant Ref:</strong> ${txn.fund_ref_no || "-"}</div>
+          <div><strong>I-STEM Portal Sync:</strong> ${txn.istem_synced ? "Confirmed" : "Pending Confirmation"}</div>
+          <div><strong>Sync Attempts:</strong> ${txn.istem_sync_attempts}</div>
         </div>
-        ${cb ? `<div class="muted" style="margin-top:8px;">I-STEM Callback: <code>stat_pmt=${cb.stat_pmt}</code> | <code>booking_ref=${cb.booking_ref}</code> | <code>callback_time=${cb.callback_time}</code></div>` : ""}
+        ${cb ? `<div class="muted" style="margin-top:8px;">I-STEM Notification: <code>${labelOf(STATUS_LABELS, cb.stat_pmt)}</code> | Booking <code>${cb.booking_ref}</code> | ${cb.callback_time}</div>` : ""}
         <div class="actions">
           <a href="/ui/receipts/${txn.transaction_id}" target="_blank" style="text-decoration:none;"><button type="button" class="secondary">Open Printable FBR Receipt</button></a>
         </div>

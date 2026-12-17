@@ -360,29 +360,29 @@ def render_printable_receipt_html(receipt: FbrPaymentReceipt) -> str:
 <html lang="en"><head><meta charset="UTF-8" /><title>I-STEM Payment Receipt: {esc(receipt.receipt_number)}</title>
 <style>
   * {{ box-sizing: border-box; font-family: 'Segoe UI', Roboto, Arial, sans-serif; }}
-  body {{ margin: 0; padding: 24px; background: #f4f7fb; color: #0f172a; }}
-  .sheet {{ max-width: 860px; margin: 0 auto; background: #fff; border: 1px solid #cbd5e1; border-top: 4px solid #0b2545; border-radius: 10px; padding: 28px; box-shadow: 0 2px 10px rgba(15, 44, 89, 0.08); }}
-  .top {{ display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0b2545; padding-bottom: 16px; gap: 16px; }}
-  .title h1 {{ margin: 0 0 4px; font-size: 1.25rem; color: #0b2545; }}
-  .status {{ display: inline-block; margin-top: 8px; padding: 4px 10px; border-radius: 999px; font-weight: 700; font-size: 0.78rem; background: #dcfce7; color: #166534; }}
+  body {{ margin: 0; padding: 24px; background: #f3f6f9; color: #212529; }}
+  .sheet {{ max-width: 860px; margin: 0 auto; background: #fff; border: 1px solid #cfd8e3; border-top: 4px solid #1f4e8c; border-radius: 4px; padding: 26px; }}
+  .top {{ display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #1f4e8c; padding-bottom: 14px; gap: 16px; }}
+  .title h1 {{ margin: 0 0 4px; font-size: 1.2rem; color: #1f4e8c; }}
+  .status {{ display: inline-block; margin-top: 8px; padding: 3px 9px; border-radius: 3px; font-weight: 700; font-size: 0.78rem; background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }}
   .grid {{ display: grid; grid-template-columns: 1fr 1fr; gap: 10px 24px; margin: 16px 0; font-size: 0.86rem; }}
-  .kv strong {{ display: inline-block; min-width: 150px; color: #334155; }}
-  h2 {{ font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.04em; color: #0b2545; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px; margin: 20px 0 10px; }}
+  .kv strong {{ display: inline-block; min-width: 150px; color: #343a40; }}
+  h2 {{ font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.03em; background: #1f4e8c; color: #ffffff; padding: 6px 10px; border-radius: 3px; margin: 18px 0 8px; }}
   table {{ width: 100%; border-collapse: collapse; font-size: 0.83rem; }}
-  th, td {{ border: 1px solid #e2e8f0; padding: 6px 10px; text-align: left; }}
-  th {{ background: #eef4fb; color: #0b2545; font-weight: 600; }}
+  th, td {{ border: 1px solid #dee2e6; padding: 6px 10px; text-align: left; }}
+  th {{ background: #263238; color: #ffffff; font-weight: 600; }}
   td.num, th.num {{ text-align: right; font-variant-numeric: tabular-nums; }}
-  .total-row {{ background: #f8fafc; font-weight: 700; }}
-  .words-box {{ margin-top: 8px; padding: 8px 12px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.84rem; }}
-  .sign-grid {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 22px; }}
-  .sign-box {{ border: 1px dashed #cbd5e1; border-radius: 6px; padding: 10px; min-height: 68px; font-size: 0.78rem; color: #334155; }}
-  .sign-box strong {{ display: block; color: #0b2545; margin-bottom: 6px; }}
-  .cid {{ background: #f1f5f9; border: 1px solid #cbd5e1; padding: 2px 6px; border-radius: 4px; font-size: 0.75rem; }}
-  .qr-box {{ text-align: center; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px; background: #f8fafc; }}
+  .total-row {{ background: #f8f9fa; font-weight: 700; }}
+  .words-box {{ margin-top: 8px; padding: 8px 12px; background: #d9edf7; border: 1px solid #bce8f1; color: #245269; border-radius: 4px; font-size: 0.84rem; }}
+  .sign-grid {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 16px; }}
+  .sign-box {{ border: 1px solid #cfd8e3; border-radius: 4px; padding: 10px; min-height: 64px; font-size: 0.78rem; color: #343a40; background: #f8fafc; }}
+  .sign-box strong {{ display: block; color: #1f4e8c; margin-bottom: 6px; }}
+  .cid {{ background: #eef3f8; border: 1px solid #cfd8e3; padding: 2px 6px; border-radius: 3px; font-size: 0.75rem; }}
+  .qr-box {{ text-align: center; border: 1px solid #dee2e6; border-radius: 4px; padding: 8px; background: #f8f9fa; }}
   .qr-code {{ font-family: monospace; font-size: 0.72rem; font-weight: 700; margin-top: 4px; }}
   .actions {{ max-width: 860px; margin: 0 auto 12px; display: flex; justify-content: flex-end; gap: 8px; }}
-  button {{ background: #0d9488; color: #fff; border: none; padding: 9px 16px; border-radius: 6px; font-weight: 600; cursor: pointer; }}
-  @media print {{ body {{ background: #fff; padding: 0; }} .actions {{ display: none; }} .sheet {{ border: none; box-shadow: none; padding: 0; }} }}
+  button {{ background: #28a745; color: #fff; border: 1px solid #218838; padding: 8px 15px; border-radius: 4px; font-weight: 600; cursor: pointer; }}
+  @media print {{ body {{ background: #fff; padding: 0; }} .actions {{ display: none; }} .sheet {{ border: none; padding: 0; }} }}
 </style></head><body>
   <div class="actions"><button onclick="window.print()">Print / Save PDF Receipt</button></div>
   <div class="sheet">

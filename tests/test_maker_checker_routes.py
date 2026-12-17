@@ -894,8 +894,10 @@ async def test_payment_console_ui_endpoint() -> None:
     assert resp.status_code == 200
     assert "I-STEM Facility Booking Payment Portal" in resp.text
     assert "/api/v1/offline/pending" in resp.text
-    assert "Seed Interstate (IGST)" in resp.text
-    assert "Physical Sample Parcel Note" in resp.text
+    assert "Industry Interstate Sample" in resp.text
+    assert "Sample Parcel Instructions" in resp.text
+    assert "Institutional Grant / Department Credit Note" in resp.text
+    assert "Internal Department Waiver (No Fee Payable)" in resp.text
     assert "loadAccountingHealth()" in resp.text
     assert "userStepper" in resp.text
     assert "usrBillingFor" in resp.text
