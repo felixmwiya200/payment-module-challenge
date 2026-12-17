@@ -10,171 +10,275 @@ _HTML_PAGE = """<!DOCTYPE html>
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>I-STEM User Payment Portal &amp; Console</title>
+  <title>I-STEM Payment Portal</title>
   <style>
     :root {
-      --bg: #f3f6f9;
+      --bg: #f1f5f9;
       --card: #ffffff;
-      --border: #cfd8e3;
-      --text: #212529;
-      --muted: #5a6772;
-      --navy: #1f4e8c;
-      --navy-dark: #163a6b;
-      --green: #28a745;
-      --green-dark: #218838;
-      --red: #c9302c;
-      --nav-bg: #e7f0fa;
-      --info-bg: #d9edf7;
-      --info-border: #bce8f1;
-      --info-text: #245269;
+      --border: #d5dce4;
+      --text: #1e293b;
+      --muted: #64748b;
+      --navy: #1d3f72;
+      --navy-dark: #153059;
+      --green: #1d8f3c;
+      --green-btn: #28a745;
+      --green-dark: #1e7e34;
+      --danger: #c94a38;
+      --nav-bg: #dcecfb;
+      --info-bg: #e8f4fd;
+      --info-border: #b6d9f2;
+      --info-text: #164e78;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+      font-family: 'Segoe UI', Arial, sans-serif;
       background: var(--bg);
       color: var(--text);
       line-height: 1.45;
     }
     .gov-topbar {
-      background: linear-gradient(90deg, #1b4f8c 0%, #3a85c7 100%);
-      color: #ffffff;
+      background: linear-gradient(90deg, #b8daf7 0%, #98c7f2 100%);
+      color: #0e2d52;
       padding: 5px 24px;
       font-size: 12px;
+      font-weight: 600;
       display: flex;
       justify-content: space-between;
       align-items: center;
+      border-bottom: 1px solid #93bfe8;
     }
     header {
       background: #ffffff;
       color: var(--navy);
-      border-bottom: 2px solid var(--navy);
-      padding: 12px 24px;
+      padding: 10px 24px;
       display: flex;
       justify-content: space-between;
       align-items: center;
       flex-wrap: wrap;
       gap: 12px;
+      border-bottom: 1px solid var(--border);
     }
-    .brand-mark { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-    .brand-logo {
-      font-size: 22px;
-      font-weight: 800;
-      letter-spacing: -0.02em;
-      color: #1557a0;
-    }
+    .brand-mark { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    .brand-logo { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; color: #1557a0; line-height: 1; }
     .brand-logo .stem-accent { color: #e65100; }
-    header h1 { margin: 0; font-size: 17px; font-weight: 600; color: #1a2a3a; }
+    .brand-tag { font-size: 10px; color: var(--muted); font-weight: 600; margin-top: 2px; }
+    header h1 { margin: 0; font-size: 16px; font-weight: 700; color: #102a43; }
     .subhead { color: var(--muted); font-size: 12px; }
     .spec-badge {
       font-size: 12px;
       font-weight: 600;
-      background: #eef4fb;
+      background: #f8fafc;
       color: var(--navy);
-      border: 1px solid #b8cde5;
+      border: 1px solid #c5d3e3;
       padding: 4px 10px;
       border-radius: 4px;
     }
     .nav-strip {
       background: var(--nav-bg);
-      border-bottom: 1px solid #c5d9ed;
+      border-bottom: 1px solid #b8d3ed;
       padding: 8px 0;
     }
-    .mode-bar {
-      max-width: 1140px;
+    .mode-bar, .page-wrap {
+      max-width: 1180px;
       margin: 0 auto;
       padding: 0 16px;
+    }
+    .mode-bar {
       display: flex;
       justify-content: space-between;
       align-items: center;
       flex-wrap: wrap;
-      gap: 10px;
+      gap: 8px;
     }
+    .page-wrap { margin: 16px auto 40px; }
     .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
     .tab-btn {
       background: #ffffff;
-      color: var(--navy);
-      border: 1px solid #b6cbe2;
+      color: #102a43;
+      border: 1px solid #b5c9de;
       padding: 7px 14px;
       border-radius: 4px;
+      font-size: 13px;
       font-weight: 600;
       cursor: pointer;
     }
-    .tab-btn.active {
-      background: var(--navy);
-      color: #ffffff;
-      border-color: var(--navy);
-    }
+    .tab-btn.active { background: var(--navy); color: #ffffff; border-color: var(--navy); }
+    .nav-links { display: flex; gap: 6px; flex-wrap: wrap; }
     .nav-links a {
+      background: #ffffff;
       color: var(--navy);
+      border: 1px solid #b5c9de;
+      padding: 6px 11px;
+      border-radius: 4px;
       text-decoration: none;
-      margin-left: 14px;
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 600;
     }
-    .nav-links a:hover { color: #0f3566; text-decoration: underline; }
-    .grid {
-      max-width: 1140px;
-      margin: 14px auto 36px;
-      padding: 0 16px;
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
-      gap: 14px;
-    }
+    .nav-links a:hover { background: #f0f6fc; border-color: var(--navy); }
     .hidden { display: none !important; }
+
+    /* Quick FBR Bar + Horizontal Progress Tracker */
+    .quick-bar {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .quick-inputs { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+    .quick-inputs .field { min-width: 170px; }
+    .preset-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .chip-btn {
+      background: #f8fafc;
+      color: var(--navy);
+      border: 1px solid #cbd5e1;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .chip-btn:hover { background: #e8f1fb; border-color: var(--navy); }
+
+    .stepper {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .step-item {
+      background: #e2e8f0;
+      color: #475569;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      padding: 7px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      text-align: center;
+    }
+    .step-item.active { background: var(--navy); color: #ffffff; border-color: var(--navy); }
+    .step-item.done { background: var(--green); color: #ffffff; border-color: var(--green-dark); }
+
+    .checkout-grid {
+      display: grid;
+      grid-template-columns: 1.12fr 1fr;
+      gap: 16px;
+      align-items: start;
+    }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 4px;
+      border-radius: 6px;
       padding: 16px;
+      margin-bottom: 14px;
     }
-    .card.wide { grid-column: 1 / -1; }
-    h2 {
-      margin: -16px -16px 12px;
-      padding: 9px 14px;
+    .card h2 {
+      margin: -16px -16px 14px;
+      padding: 9px 16px;
       font-size: 14px;
       font-weight: 600;
       background: var(--navy);
       color: #ffffff;
-      border-radius: 3px 3px 0 0;
+      border-radius: 5px 5px 0 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
     }
-    .section-band {
-      margin: 14px 0 8px;
-      padding: 8px 12px;
-      font-size: 14px;
-      font-weight: 600;
-      background: #263238;
-      color: #ffffff;
-      border-radius: 3px;
+    .hero-pay {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-left: 4px solid var(--navy);
+      border-radius: 4px;
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
     }
-    label { display: block; font-size: 12px; font-weight: 600; color: #343a40; margin-top: 8px; }
+    .hero-pay .amt { font-size: 24px; font-weight: 800; color: var(--navy); }
+    .hero-pay .meta { font-size: 12px; color: var(--muted); }
+
+    .method-pills {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .method-pill {
+      background: #ffffff;
+      color: var(--text);
+      border: 1px solid #cbd5e1;
+      border-radius: 5px;
+      padding: 9px 10px;
+      text-align: left;
+      cursor: pointer;
+    }
+    .method-pill strong { display: block; font-size: 13px; color: var(--navy); }
+    .method-pill span { display: block; font-size: 11px; color: var(--muted); font-weight: 400; }
+    .method-pill.active {
+      background: #edf5ff;
+      border: 2px solid var(--navy);
+    }
+
+    .kv-list {
+      display: grid;
+      grid-template-columns: 145px 1fr;
+      row-gap: 5px;
+      column-gap: 10px;
+      font-size: 13px;
+      margin-bottom: 12px;
+    }
+    .kv-label { color: var(--muted); font-weight: 600; }
+    .kv-val { color: #0f172a; font-weight: 600; }
+
+    label { display: block; font-size: 12px; font-weight: 600; color: #334155; margin-top: 8px; }
+    .field label { margin-top: 0; }
     input, select, textarea {
       width: 100%;
       margin-top: 4px;
       padding: 7px 10px;
-      border: 1px solid #ced4da;
+      border: 1px solid #cbd5e1;
       border-radius: 4px;
       font: inherit;
       font-size: 13px;
       background: #ffffff;
     }
-    textarea { font-family: ui-monospace, Consolas, monospace; min-height: 120px; }
+    textarea { font-family: ui-monospace, Consolas, monospace; min-height: 110px; }
     .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .h-row {
+      display: grid;
+      grid-template-columns: 155px 1fr;
+      gap: 10px;
+      align-items: center;
+      margin-top: 8px;
+    }
+    .h-row label { margin: 0; }
+    .h-row input, .h-row select { margin-top: 0; }
     .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+
     button {
-      background: var(--green);
+      background: var(--green-btn);
       color: #ffffff;
       border: 1px solid var(--green-dark);
       border-radius: 4px;
-      padding: 7px 13px;
+      padding: 8px 14px;
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
     }
-    button:hover { opacity: 0.92; }
+    button:hover { opacity: 0.93; }
+    button.primary-pay { width: 100%; padding: 11px 16px; font-size: 14px; margin-top: 12px; }
     button.secondary { background: var(--navy); border-color: var(--navy-dark); }
-    button.approve { background: var(--green); border-color: var(--green-dark); }
-    button.reject { background: var(--red); border-color: #ac2925; }
+    button.ghost { background: #ffffff; color: var(--navy); border-color: #cbd5e1; }
+    button.approve { background: var(--green-btn); border-color: var(--green-dark); }
+    button.reject { background: var(--danger); border-color: #a93226; }
+
     .info-panel {
       background: var(--info-bg);
       border: 1px solid var(--info-border);
@@ -184,98 +288,74 @@ _HTML_PAGE = """<!DOCTYPE html>
       margin-top: 10px;
       font-size: 12px;
     }
-    .info-panel table { margin-top: 6px; font-size: 12px; background: #ffffff; border: 1px solid #bce8f1; }
-    .info-panel th, .info-panel td { padding: 5px 8px; border-bottom: 1px solid #d9edf7; }
-    .upi-apps { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin: 8px 0 6px; }
+    .info-panel table { margin-top: 6px; background: #ffffff; }
+    .status-banner {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 4px;
+      font-size: 13px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+    }
+    .status-banner.ok { background: #eaf7ed; border-color: #b7e1c2; color: #155724; }
+    .status-banner.warn { background: #fff8e6; border-color: #f3d997; color: #7c5206; }
+    .status-banner.err { background: #fdecec; border-color: #f5c2c7; color: #842029; }
+
+    .ack-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #475569;
+    }
+    .ack-row input { width: auto; margin: 0; }
+    details {
+      margin-top: 12px;
+      border: 1px solid #e2e8f0;
+      border-radius: 4px;
+      padding: 8px 10px;
+      background: #f8fafc;
+    }
+    summary { cursor: pointer; font-size: 12px; font-weight: 700; color: var(--navy); }
+
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { text-align: left; padding: 7px 9px; border: 1px solid #dee2e6; vertical-align: middle; }
+    th { background: #263238; color: #ffffff; font-size: 12px; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 3px;
+      font-size: 11px;
+      font-weight: 700;
+      background: #e2e8f0;
+      color: #334155;
+    }
+    .pill.SUCCESS { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+    .pill.FAILED, .pill.REVERSED { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+    .pill.PENDING_VERIFICATION, .pill.PENDING_GATEWAY { background: #fff3cd; color: #856404; border: 1px solid #ffeeba; }
+
+    .qr-box {
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 14px;
+      text-align: center;
+      margin-top: 12px;
+      background: #f8fafc;
+    }
+    .qr-box img { display: block; margin: 0 auto 8px; border: 1px solid #dee2e6; background: #ffffff; }
+    .upi-apps { display: flex; justify-content: center; flex-wrap: wrap; gap: 5px; margin: 6px 0; }
     .app-chip {
       font-size: 11px;
       font-weight: 700;
       background: #ffffff;
       color: var(--navy);
       border: 1px solid #b8cde5;
-      padding: 2px 8px;
+      padding: 2px 7px;
       border-radius: 3px;
-    }
-    .stepper {
-      max-width: 1140px;
-      margin: 12px auto 0;
-      padding: 0 16px;
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 4px;
-    }
-    .step-item {
-      background: #e9eef4;
-      border: 1px solid #cfd8e3;
-      border-radius: 3px;
-      padding: 8px 10px;
-      font-size: 12px;
-      font-weight: 600;
-      color: #495057;
-    }
-    .step-item.active {
-      background: var(--navy);
-      border-color: var(--navy-dark);
-      color: #ffffff;
-    }
-    .step-item.done {
-      background: var(--green);
-      border-color: var(--green-dark);
-      color: #ffffff;
-    }
-    .warn-note {
-      margin-top: 8px;
-      padding: 8px 10px;
-      background: #fcf8e3;
-      border: 1px solid #faebcc;
-      border-radius: 4px;
-      font-size: 12px;
-      color: #66512c;
-    }
-    .ack-row {
-      display: flex;
-      align-items: flex-start;
-      gap: 8px;
-      margin-top: 10px;
-      font-size: 12px;
-      color: var(--text);
-    }
-    .ack-row input { width: auto; margin-top: 3px; }
-    .fbr-summary {
-      background: #f8fafc;
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      padding: 12px;
-      margin-top: 10px;
-      font-size: 13px;
-    }
-    .summary-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 6px 12px;
-    }
-    .total-amount {
-      font-size: 18px;
-      font-weight: 700;
-      color: var(--navy);
-      margin-top: 8px;
-      padding-top: 6px;
-      border-top: 1px solid var(--border);
-    }
-    .qr-box {
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      padding: 14px;
-      text-align: center;
-      margin-top: 12px;
-      background: #f8fafc;
-    }
-    .qr-box img {
-      display: block;
-      margin: 0 auto 10px;
-      border: 1px solid #dee2e6;
-      border-radius: 3px;
-      background: #ffffff;
     }
     .upi-uri {
       font-family: ui-monospace, Consolas, monospace;
@@ -283,11 +363,38 @@ _HTML_PAGE = """<!DOCTYPE html>
       word-break: break-all;
       color: var(--muted);
       background: #ffffff;
-      padding: 6px 8px;
+      padding: 6px;
       border: 1px solid var(--border);
-      border-radius: 3px;
+      border-radius: 4px;
       margin-top: 8px;
     }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .kpi-card {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--navy);
+      border-radius: 5px;
+      padding: 12px 14px;
+    }
+    .kpi-card .k-label { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; }
+    .kpi-card .k-val { font-size: 20px; font-weight: 800; color: var(--navy); margin-top: 4px; }
+    .kpi-card .k-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    .fbr-summary {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 5px;
+      padding: 12px;
+      margin-top: 12px;
+      font-size: 13px;
+    }
+    .summary-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 12px; }
     pre {
       background: #1e293b;
       color: #f1f5f9;
@@ -295,344 +402,433 @@ _HTML_PAGE = """<!DOCTYPE html>
       border-radius: 4px;
       overflow-x: auto;
       font-size: 12px;
-      margin: 10px 0 0;
-      max-height: 260px;
+      margin: 8px 0 0;
+      max-height: 240px;
     }
-    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
-    th, td { text-align: left; padding: 8px; border: 1px solid #dee2e6; vertical-align: top; }
-    th { background: #263238; color: #ffffff; font-size: 12px; }
-    .pill {
-      display: inline-block;
-      padding: 2px 8px;
-      border-radius: 3px;
-      font-size: 11px;
-      font-weight: 700;
-      background: #e9ecef;
-    }
-    .pill.SUCCESS { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
-    .pill.FAILED, .pill.REVERSED { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
-    .pill.PENDING_VERIFICATION, .pill.PENDING_GATEWAY { background: #fff3cd; color: #856404; border: 1px solid #ffeeba; }
     .muted { color: var(--muted); font-size: 12px; }
+    @media (max-width: 760px) {
+      .checkout-grid { grid-template-columns: 1fr; }
+      .h-row, .kv-list, .summary-grid { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
   <div class="gov-topbar">
-    <span>Indian Science Technology and Engineering facilities Map (I-STEM)</span>
-    <span>Office of the Principal Scientific Adviser to the Government of India (Sandbox)</span>
+    <span>Office of the Principal Scientific Adviser, Govt. of India</span>
+    <span>User: <strong id="topActorBadge">researcher.felix</strong></span>
   </div>
   <header>
-    <div>
-      <div class="brand-mark">
-        <span class="brand-logo">I-<span class="stem-accent">S</span>TEM</span>
-        <h1>I-STEM Facility Booking Payment Portal</h1>
+    <div class="brand-mark">
+      <div>
+        <div class="brand-logo">I-<span class="stem-accent">S</span>TEM</div>
+        <div class="brand-tag">Linking Researchers and Resources</div>
       </div>
-      <div class="subhead">Linking Researchers and Resources | Institutional Facility Checkout, Grant Ledger, &amp; Maker-Checker Verification</div>
+      <div>
+        <h1>Indian Science Technology and Engineering facilities Map</h1>
+        <div class="subhead">I-STEM Facility Booking Payment Portal</div>
+      </div>
     </div>
-    <div class="spec-badge">Sandbox API Spec v1.0</div>
+    <div class="spec-badge">Spec v1.0</div>
   </header>
 
   <div class="nav-strip">
     <div class="mode-bar">
       <div class="tabs">
-        <button type="button" id="tabUserBtn" class="tab-btn active" onclick="switchMode('user')">User Mode (I-STEM Checkout &amp; UPI QR)</button>
-        <button type="button" id="tabAdminBtn" class="tab-btn" onclick="switchMode('admin')">Maker-Checker &amp; Admin Console</button>
+        <button type="button" id="tabUserBtn" class="tab-btn active" onclick="switchMode('user')">Researcher Pay</button>
+        <button type="button" id="tabAdminBtn" class="tab-btn" onclick="switchMode('admin')">Custodian / Finance</button>
       </div>
       <div class="nav-links">
-        <a href="/ui/simulator" target="_blank">Webhook Simulator</a>
-        <a href="/docs" target="_blank">Swagger UI (/docs)</a>
-        <a href="/redoc" target="_blank">ReDoc (/redoc)</a>
-        <a href="/health/ready" target="_blank">Readiness</a>
+        <a href="/ui/simulator" target="_blank">Simulator</a>
+        <a href="/docs" target="_blank">API Docs</a>
+        <a href="/redoc" target="_blank">ReDoc</a>
+        <a href="/health/ready" target="_blank">Health</a>
       </div>
     </div>
   </div>
 
-  <div id="userStepper" class="stepper">
-    <div id="stp1" class="step-item active">1. Equipment &amp; FBR Tariff</div>
-    <div id="stp2" class="step-item">2. Requisition, Billing &amp; Consent</div>
-    <div id="stp3" class="step-item">3. Payment / QR Settlement</div>
-    <div id="stp4" class="step-item">4. Custody &amp; GST Receipt</div>
-  </div>
-
-  <!-- USER FRONTEND -->
-  <div id="userView" class="grid">
-    <section class="card">
-      <h2>1. Your Facility Booking Record (FBR)</h2>
-      <div class="row">
-        <div>
+  <!-- USER VIEW: FAST SINGLE-SCREEN CHECKOUT -->
+  <div id="userView" class="page-wrap">
+    <div class="quick-bar">
+      <div class="quick-inputs">
+        <div class="field">
           <label>FBR Number</label>
           <input id="usrFbr" value="9999000123" />
         </div>
-        <div>
-          <label>Researcher User ID</label>
+        <div class="field">
+          <label>User ID</label>
           <input id="usrActorId" value="researcher.felix" />
         </div>
+        <button type="button" class="secondary" onclick="loadUserFbr()">Load FBR</button>
       </div>
-      <div class="actions">
-        <button type="button" onclick="loadUserFbr()">Load Booking Details</button>
-        <button type="button" class="secondary" onclick="seedAndLoadFbr('INTRASTATE')">External Academic Sample</button>
-        <button type="button" class="secondary" onclick="seedAndLoadFbr('INTERSTATE')">Industry Interstate Sample</button>
-        <button type="button" class="secondary" onclick="seedAndLoadFbr('ZERO')">Internal Waiver Sample (₹0)</button>
+      <div class="preset-chips">
+        <span class="muted">Sample Bookings:</span>
+        <button type="button" class="chip-btn" onclick="seedAndLoadFbr('INTRASTATE')">Academic Sample (₹1,180)</button>
+        <button type="button" class="chip-btn" onclick="seedAndLoadFbr('INTERSTATE')">Industry Sample (₹5,900)</button>
+        <button type="button" class="chip-btn" onclick="seedAndLoadFbr('ZERO')">Zero-Fee Sample (₹0)</button>
       </div>
-      <div id="usrFbrCard" class="fbr-summary">
-        Loading booking <code>9999000123</code>...
+    </div>
+
+    <div id="userStepper" class="stepper" aria-label="Payment Progress">
+      <div id="stp1" class="step-item active">1. FBR Ready</div>
+      <div id="stp2" class="step-item">2. Payment Started</div>
+      <div id="stp3" class="step-item">3. Verified / Paid</div>
+      <div id="stp4" class="step-item">4. I-STEM Synced</div>
+    </div>
+
+    <div class="checkout-grid">
+      <!-- LEFT COLUMN: BOOKING, USAGE RATE, OPTIONAL DETAILS & HISTORY -->
+      <div>
+        <div class="card">
+          <h2>Booking &amp; Usage Rate</h2>
+          <div id="usrFbrCard">Loading FBR <code>9999000123</code>...</div>
+
+          <details>
+            <summary>Job, Billing &amp; Acknowledgement Details (Optional)</summary>
+            <div class="h-row">
+              <label>Job Title</label>
+              <input id="usrJobTitle" value="Phase Characterization of Alloy Specimens" />
+            </div>
+            <div class="h-row">
+              <label>Analysis Type</label>
+              <input id="usrAnalysisType" value="Powder X-Ray Diffraction (PXRD)" />
+            </div>
+            <div class="h-row">
+              <label>Sample Count</label>
+              <input id="usrSampleCount" type="number" min="1" value="4" />
+            </div>
+            <div class="h-row">
+              <label>Sample Nature</label>
+              <input id="usrSampleNature" value="Solid Powder / Non-Hazardous" />
+            </div>
+            <div class="h-row">
+              <label>Billed To</label>
+              <select id="usrBillingFor">
+                <option value="Logged-in User">Logged-in User</option>
+                <option value="Funded Project (PI)">Funded Project (PI)</option>
+                <option value="Sponsoring Organization">Sponsoring Organization</option>
+              </select>
+            </div>
+            <div class="h-row">
+              <label>User GSTIN</label>
+              <input id="billGstinVal" readonly value="Not Provided" />
+            </div>
+            <div class="h-row">
+              <label>GST Type</label>
+              <input id="billTaxTypeVal" readonly value="Intrastate (CGST + SGST)" />
+            </div>
+            <div class="h-row">
+              <label>Total Payable</label>
+              <input id="billTotalVal" readonly value="₹1180.00" />
+            </div>
+            <label class="ack-row">
+              <input id="usrAckCheck" type="checkbox" checked />
+              <span>Acknowledge I-STEM and Host Institute in publications using these results.</span>
+            </label>
+          </details>
+        </div>
+
+        <div class="card">
+          <h2>Recent Payments for This FBR</h2>
+          <div id="usrTxnHistory">
+            <div class="muted">No payment attempts yet.</div>
+          </div>
+        </div>
       </div>
 
-      <div class="section-band">2. Choose Payment Method &amp; Requisition Details</div>
-      <div class="row">
-        <div>
-          <label>Analysis / Facility Type</label>
-          <input id="usrAnalysisType" value="Powder X-Ray Diffraction (PXRD)" />
-        </div>
-        <div>
-          <label>Number of Samples</label>
-          <input id="usrSampleCount" type="number" min="1" value="4" />
-        </div>
-      </div>
-      <div class="row">
-        <div>
-          <label>Title of Job / Project</label>
-          <input id="usrJobTitle" value="Phase Characterization of Alloy Specimens" />
-        </div>
-        <div>
-          <label>Nature of Samples</label>
-          <input id="usrSampleNature" value="Solid Powder / Non-Hazardous" />
-        </div>
-      </div>
-      <label>Billed To</label>
-      <select id="usrBillingFor">
-        <option value="Logged-in User">Logged-in User</option>
-        <option value="Funded Project (PI)">Funded Project (Principal Investigator)</option>
-        <option value="Sponsoring Organization">Sponsoring Organization</option>
-      </select>
-      <label>Payment Option</label>
-      <select id="usrMethodSelect" onchange="toggleUserMethodFields()">
-        <option value="UPI_QR">Online Payment Gateway (UPI QR / Scan &amp; Pay)</option>
-        <option value="GRANT">Institutional Grant / Department Credit Note</option>
-        <option value="OFFLINE_BANK">Offline Bank Transfer (NEFT, RTGS, Demand Draft, or Purchase Order)</option>
-        <option value="ZERO">Internal Department Waiver (No Fee Payable)</option>
-      </select>
+      <!-- RIGHT COLUMN: 1-CLICK PAYMENT, QR & RECEIPT -->
+      <div>
+        <div class="card">
+          <h2>Pay Booking</h2>
+          <div class="hero-pay">
+            <div>
+              <div class="meta">Total Payable (Incl. GST)</div>
+              <div id="payHeroAmount" class="amt">₹1180.00</div>
+            </div>
+            <div id="payHeroMeta" class="meta" style="text-align:right;">FBR 9999000123<br/>Intrastate GST</div>
+          </div>
 
-      <div id="usrGrantBox" class="hidden">
-        <label>Grant / Department Fund Code</label>
-        <input id="usrGrantCode" value="DST-MAT-2026" />
-      </div>
-      <div id="usrBankBox" class="hidden">
-        <div class="row">
-          <div>
-            <label>Payment Instrument Type</label>
-            <select id="usrOfflineMethod">
-              <option value="NEFT_RTGS">NEFT / RTGS Bank Transfer</option>
-              <option value="DEMAND_DRAFT">Demand Draft (DD)</option>
-              <option value="PURCHASE_ORDER">Institutional Purchase Order (PO)</option>
+          <label style="margin-top:0;">Choose Payment Method</label>
+          <div class="method-pills">
+            <button type="button" id="pillUPI_QR" class="method-pill active" onclick="pickMethod('UPI_QR')">
+              <strong>UPI / Online</strong>
+              <span>Instant QR / GPay / PhonePe</span>
+            </button>
+            <button type="button" id="pillGRANT" class="method-pill" onclick="pickMethod('GRANT')">
+              <strong>Grant / Credit Note</strong>
+              <span>Department or project grant</span>
+            </button>
+            <button type="button" id="pillOFFLINE_BANK" class="method-pill" onclick="pickMethod('OFFLINE_BANK')">
+              <strong>Bank Transfer / DD / PO</strong>
+              <span>NEFT, RTGS, DD, or PO</span>
+            </button>
+            <button type="button" id="pillZERO" class="method-pill" onclick="pickMethod('ZERO')">
+              <strong>Zero-Fee Waiver</strong>
+              <span>Internal ₹0 booking</span>
+            </button>
+          </div>
+
+          <div class="h-row">
+            <label>Selected Option</label>
+            <select id="usrMethodSelect" onchange="toggleUserMethodFields()">
+              <option value="UPI_QR">UPI / Online</option>
+              <option value="GRANT">Grant / Credit Note</option>
+              <option value="OFFLINE_BANK">Bank Transfer / DD / PO</option>
+              <option value="ZERO">Zero-Fee Waiver</option>
             </select>
           </div>
-          <div>
-            <label>UTR / Demand Draft No. / Receipt Reference</label>
-            <input id="usrBankRef" value="SBIN26329123456" />
+
+          <div id="usrGrantBox" class="hidden">
+            <div class="h-row">
+              <label>Grant Code</label>
+              <input id="usrGrantCode" value="DST-MAT-2026" />
+            </div>
           </div>
-        </div>
-        <div class="info-panel">
-          <strong>Host Institution Payee Bank Details (Sample Placeholder)</strong>
-          <table>
-            <tbody>
-              <tr><td><strong>Payee Account</strong></td><td>Host Central Research Facility Trust (Sample)</td></tr>
-              <tr><td><strong>Account / IFSC</strong></td><td><code>0000001234567890</code> / <code>SBIN0000001</code></td></tr>
-              <tr><td><strong>SWIFT / MICR</strong></td><td><code>SBININBBXXX</code> / <code>000000001</code></td></tr>
-            </tbody>
-          </table>
-          <div style="margin-top:6px;">
-            <strong>Sample Parcel Instructions:</strong> Write <em>Type of Analysis</em>, <em>Booking Record Number</em>, and <em>Number of Samples</em> clearly on the dispatch envelope before sending samples to the facility office.
+
+          <div id="usrBankBox" class="hidden">
+            <div class="h-row">
+              <label>Method</label>
+              <select id="usrOfflineMethod">
+                <option value="NEFT_RTGS">NEFT / RTGS</option>
+                <option value="DEMAND_DRAFT">Demand Draft (DD)</option>
+                <option value="PURCHASE_ORDER">Purchase Order (PO)</option>
+              </select>
+            </div>
+            <div class="h-row">
+              <label>UTR / DD / PO Ref</label>
+              <input id="usrBankRef" value="SBIN26329123456" />
+            </div>
+            <div class="info-panel">
+              <strong>Host Bank Details (Sample)</strong>
+              <table>
+                <tbody>
+                  <tr><td><strong>Payee</strong></td><td>Host Central Research Facility Trust (Sample)</td></tr>
+                  <tr><td><strong>Account / IFSC</strong></td><td><code>0000001234567890</code> / <code>SBIN0000001</code></td></tr>
+                </tbody>
+              </table>
+              <div style="margin-top:6px;">
+                <strong>Parcel Note:</strong> Write <em>Analysis Type</em>, <em>FBR Number</em>, and <em>Sample Count</em> on the parcel.
+              </div>
+            </div>
           </div>
+
+          <button type="button" id="usrPayBtn" class="primary-pay" onclick="submitUserPayment()">Pay ₹1180.00 Now</button>
+
+          <div id="usrStatusArea" class="status-banner hidden"></div>
+
+          <div id="qrContainer" class="qr-box hidden">
+            <img id="qrImage" alt="UPI QR Code" width="205" height="205" />
+            <div><strong>Scan with any UPI App</strong></div>
+            <div class="upi-apps">
+              <span class="app-chip">BHIM</span>
+              <span class="app-chip">UPI</span>
+              <span class="app-chip">GPay</span>
+              <span class="app-chip">PhonePe</span>
+              <span class="app-chip">Paytm</span>
+            </div>
+            <div class="muted" id="qrMeta"></div>
+            <div class="upi-uri" id="qrUriText"></div>
+            <div class="actions" style="justify-content:center;">
+              <button type="button" class="approve" onclick="simulateQrOutcome('CAPTURED')">Mark QR Paid</button>
+              <button type="button" class="reject" onclick="simulateQrOutcome('FAILED')">Mark Failed</button>
+            </div>
+          </div>
+
+          <div id="usrReceipt" class="fbr-summary hidden"></div>
+
+          <details id="usrLogWrap" class="hidden">
+            <summary>Raw API Response</summary>
+            <pre id="usrPayLog"></pre>
+          </details>
         </div>
       </div>
-
-      <label class="ack-row">
-        <input id="usrAckCheck" type="checkbox" checked />
-        <span>I confirm the selected User Category is accurate and agree to acknowledge I-STEM and the host institution in resulting publications or reports.</span>
-      </label>
-
-      <div class="actions">
-        <button type="button" onclick="submitUserPayment()">Pay Booking Now</button>
-      </div>
-      <pre id="usrPayLog" class="hidden"></pre>
-    </section>
-
-    <section class="card">
-      <h2>3. UPI QR Checkout &amp; Live Receipt</h2>
-      <div id="usrStatusArea" class="muted">
-        Select <strong>Online Gateway (UPI QR Code)</strong> and click <strong>Pay Booking Now</strong> to generate a scannable UPI QR code.
-      </div>
-      <div id="qrContainer" class="qr-box hidden">
-        <img id="qrImage" alt="UPI QR Code" width="215" height="215" />
-        <div><strong>Scan with any UPI App</strong></div>
-        <div class="upi-apps">
-          <span class="app-chip">BHIM</span>
-          <span class="app-chip">UPI</span>
-          <span class="app-chip">GPay</span>
-          <span class="app-chip">PhonePe</span>
-          <span class="app-chip">Paytm</span>
-        </div>
-        <div class="muted" id="qrMeta"></div>
-        <div class="upi-uri" id="qrUriText"></div>
-        <div class="actions" style="justify-content:center;">
-          <button type="button" class="approve" onclick="simulateQrOutcome('CAPTURED')">Simulate QR Scan Paid (Webhook)</button>
-          <button type="button" class="reject" onclick="simulateQrOutcome('FAILED')">Simulate Failed Payment</button>
-        </div>
-      </div>
-      <div id="usrReceipt" class="fbr-summary hidden" style="margin-top:12px;"></div>
-    </section>
+    </div>
   </div>
 
-  <!-- ADMIN / MAKER-CHECKER VIEW -->
-  <div id="adminView" class="grid hidden">
-    <section class="card">
-      <h2>1. Ingest FBR v1.0</h2>
-      <div class="row">
-        <div>
-          <label>Actor ID</label>
-          <input id="fbrActorId" value="researcher.sandbox" />
-        </div>
-        <div>
-          <label>Actor Role</label>
-          <select id="fbrActorRole">
-            <option value="RESEARCHER">RESEARCHER</option>
-            <option value="MAKER">MAKER</option>
-            <option value="ADMIN">ADMIN</option>
-          </select>
-        </div>
+  <!-- ADMIN / CUSTODIAN & FINANCE VIEW -->
+  <div id="adminView" class="page-wrap hidden">
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="k-label">Pending Approvals</div>
+        <div id="kpiPendingVal" class="k-val">-</div>
+        <div id="kpiPendingSub" class="k-sub">Offline / Grant Queue</div>
       </div>
-      <label>FBR JSON Payload</label>
-      <textarea id="fbrJson"></textarea>
-      <div class="actions">
-        <button type="button" class="secondary" onclick="loadSampleFbr()">Load Sample FBR</button>
-        <button type="button" onclick="ingestFbr()">Ingest FBR</button>
+      <div class="kpi-card">
+        <div class="k-label">Trial Balance</div>
+        <div id="kpiTrialVal" class="k-val">-</div>
+        <div id="kpiTrialSub" class="k-sub">Double-Entry Ledger</div>
       </div>
-      <pre id="fbrOut">Ready.</pre>
-    </section>
+      <div class="kpi-card">
+        <div class="k-label">I-STEM Outbox</div>
+        <div id="kpiOutboxVal" class="k-val">-</div>
+        <div id="kpiOutboxSub" class="k-sub">Webhook Delivery</div>
+      </div>
+      <div class="kpi-card">
+        <div class="k-label">Exceptions</div>
+        <div id="kpiExcVal" class="k-val">-</div>
+        <div id="kpiExcSub" class="k-sub">Reconciliation Flags</div>
+      </div>
+    </div>
 
-    <section class="card">
-      <h2>2. Initiate Payment (API Console)</h2>
-      <div class="row">
-        <div>
-          <label>FBR Number</label>
-          <input id="payFbr" value="9999000123" />
-        </div>
-        <div>
-          <label>Idempotency Key</label>
-          <input id="payIdem" />
-        </div>
-      </div>
-      <div class="row">
-        <div>
-          <label>Payment Mode</label>
-          <select id="payMode">
-            <option value="OFFLINE">OFFLINE</option>
-            <option value="GATEWAY">GATEWAY</option>
-            <option value="ZERO_PAYMENT">ZERO_PAYMENT</option>
-          </select>
-        </div>
-        <div>
-          <label>Adapter Name</label>
-          <select id="payAdapter">
-            <option value="offline_bank">offline_bank</option>
-            <option value="grant_ledger">grant_ledger</option>
-            <option value="online_gateway">online_gateway</option>
-          </select>
-        </div>
-      </div>
-      <div class="row">
-        <div>
-          <label>Offline Method</label>
-          <select id="payMethod">
-            <option value="NEFT_RTGS">NEFT_RTGS</option>
-            <option value="DEMAND_DRAFT">DEMAND_DRAFT</option>
-            <option value="PURCHASE_ORDER">PURCHASE_ORDER</option>
-            <option value="CREDIT_NOTE">CREDIT_NOTE</option>
-            <option value="">None (GATEWAY / ZERO)</option>
-          </select>
-        </div>
-        <div>
-          <label>UTR / Fund Ref or Grant Code</label>
-          <input id="payRef" value="SBIN26329123456" />
-        </div>
-      </div>
-      <div class="row">
-        <div>
-          <label>Maker / Researcher ID</label>
-          <input id="payActorId" value="maker.042" />
-        </div>
-        <div>
-          <label>Actor Role</label>
-          <select id="payActorRole">
-            <option value="MAKER">MAKER</option>
-            <option value="RESEARCHER">RESEARCHER</option>
-            <option value="ADMIN">ADMIN</option>
-          </select>
-        </div>
-      </div>
-      <div class="actions">
-        <button type="button" onclick="initiatePayment()">Initiate Payment</button>
-        <button type="button" class="secondary" onclick="newIdemKey()">New Key</button>
-      </div>
-      <pre id="payOut">Ready.</pre>
-    </section>
-
-    <section class="card wide">
-      <h2>3. Maker-Checker Pending Queue &amp; Actions</h2>
-      <div class="row" style="max-width:520px;">
-        <div>
-          <label>Checker ID (must differ from maker_id)</label>
+    <div class="card">
+      <h2>Maker-Checker Approval Queue</h2>
+      <div class="quick-inputs" style="margin-bottom:10px;">
+        <div class="field">
+          <label>Checker ID (must differ from Maker)</label>
           <input id="chkActorId" value="checker.finance" />
         </div>
-        <div>
+        <div class="field">
           <label>Checker Role</label>
           <select id="chkActorRole">
             <option value="CHECKER">CHECKER</option>
             <option value="ADMIN">ADMIN</option>
           </select>
         </div>
+        <button type="button" onclick="refreshPending()">Refresh Queue</button>
+        <button type="button" class="secondary" onclick="loadAccountingHealth()">Refresh Health</button>
+        <button type="button" class="secondary" onclick="runReconcile()">Run Reconcile</button>
+        <button type="button" class="ghost" onclick="loadExceptions()">Exceptions</button>
       </div>
-      <div class="actions">
-        <button type="button" onclick="refreshPending()">Refresh Pending Queue</button>
-        <button type="button" class="secondary" onclick="runReconcile()">Run Reconciliation (ADMIN)</button>
-        <button type="button" class="secondary" onclick="loadExceptions()">View Exceptions</button>
-        <button type="button" class="secondary" onclick="loadAccountingHealth()">Trial Balance &amp; Outbox (ADMIN)</button>
-        <button type="button" class="secondary" onclick="loadSandboxStatus()">Refresh Sandbox Balances &amp; Callbacks</button>
-      </div>
+
+      <div id="actionBanner" class="status-banner hidden"></div>
+
       <table>
         <thead>
           <tr>
             <th>Transaction</th>
             <th>FBR / Mode</th>
-            <th>Amount</th>
-            <th>Fund Ref / Grant</th>
+            <th class="num">Amount</th>
+            <th>Ref / Grant</th>
             <th>Maker</th>
             <th>Status</th>
-            <th>Checker Actions</th>
+            <th>Actions</th>
           </tr>
         </thead>
         <tbody id="pendingBody">
-          <tr><td colspan="7" class="muted">Click "Refresh Pending Queue" to load transactions.</td></tr>
+          <tr><td colspan="7" class="muted">Loading pending queue...</td></tr>
         </tbody>
       </table>
-      <pre id="actionOut">Action responses will appear here.</pre>
-    </section>
 
-    <section class="card wide">
-      <h2>4. Transaction Lookup, Audit Trail, &amp; Sandbox State</h2>
-      <div class="row" style="max-width:640px;">
-        <div>
+      <details>
+        <summary>Admin Action Log (JSON)</summary>
+        <pre id="actionOut">Ready.</pre>
+      </details>
+    </div>
+
+    <div class="card">
+      <h2>Transaction Audit &amp; Refund</h2>
+      <div class="quick-inputs">
+        <div class="field" style="min-width:300px;">
           <label>Transaction UUID</label>
-          <input id="lookupTxnId" placeholder="Paste transaction_id UUID" />
+          <input id="lookupTxnId" placeholder="Click Inspect on any row or paste UUID" />
         </div>
-        <div style="display:flex;align-items:flex-end;gap:8px;">
-          <button type="button" onclick="lookupAudit()">Inspect Audit Trail</button>
-          <button type="button" class="secondary" onclick="openReceipt()">Open Receipt</button>
-          <button type="button" class="reject" onclick="refundTxn()">Refund (ADMIN)</button>
+        <button type="button" onclick="lookupAudit()">Inspect Audit</button>
+        <button type="button" class="secondary" onclick="openReceipt()">Open Receipt</button>
+        <button type="button" class="reject" onclick="refundTxn()">Refund (Admin)</button>
+        <button type="button" class="ghost" onclick="loadSandboxStatus()">Sandbox State</button>
+      </div>
+      <div id="auditSummary" class="muted" style="margin-top:10px;">Select any transaction to view its audit trail.</div>
+      <details>
+        <summary>Raw Audit JSON</summary>
+        <pre id="auditOut">Ready.</pre>
+      </details>
+    </div>
+
+    <details>
+      <summary>Developer Tools: Custom FBR Ingest &amp; Manual Payment API</summary>
+      <div class="checkout-grid" style="margin-top:10px;">
+        <div class="card">
+          <h2>Ingest FBR v1.0 JSON</h2>
+          <div class="row">
+            <div>
+              <label>Actor ID</label>
+              <input id="fbrActorId" value="researcher.sandbox" />
+            </div>
+            <div>
+              <label>Actor Role</label>
+              <select id="fbrActorRole">
+                <option value="RESEARCHER">RESEARCHER</option>
+                <option value="MAKER">MAKER</option>
+                <option value="ADMIN">ADMIN</option>
+              </select>
+            </div>
+          </div>
+          <label>FBR JSON Payload</label>
+          <textarea id="fbrJson"></textarea>
+          <div class="actions">
+            <button type="button" class="ghost" onclick="loadSampleFbr()">Load Sample</button>
+            <button type="button" onclick="ingestFbr()">Ingest FBR</button>
+          </div>
+          <pre id="fbrOut">Ready.</pre>
+        </div>
+
+        <div class="card">
+          <h2>Manual API Payment</h2>
+          <div class="row">
+            <div>
+              <label>FBR Number</label>
+              <input id="payFbr" value="9999000123" />
+            </div>
+            <div>
+              <label>Idempotency Key</label>
+              <input id="payIdem" />
+            </div>
+          </div>
+          <div class="row">
+            <div>
+              <label>Payment Mode</label>
+              <select id="payMode">
+                <option value="OFFLINE">OFFLINE</option>
+                <option value="GATEWAY">GATEWAY</option>
+                <option value="ZERO_PAYMENT">ZERO_PAYMENT</option>
+              </select>
+            </div>
+            <div>
+              <label>Adapter Name</label>
+              <select id="payAdapter">
+                <option value="offline_bank">offline_bank</option>
+                <option value="grant_ledger">grant_ledger</option>
+                <option value="online_gateway">online_gateway</option>
+              </select>
+            </div>
+          </div>
+          <div class="row">
+            <div>
+              <label>Offline Method</label>
+              <select id="payMethod">
+                <option value="NEFT_RTGS">NEFT_RTGS</option>
+                <option value="DEMAND_DRAFT">DEMAND_DRAFT</option>
+                <option value="PURCHASE_ORDER">PURCHASE_ORDER</option>
+                <option value="CREDIT_NOTE">CREDIT_NOTE</option>
+                <option value="">None (GATEWAY / ZERO)</option>
+              </select>
+            </div>
+            <div>
+              <label>UTR / Fund Ref / Grant</label>
+              <input id="payRef" value="SBIN26329123456" />
+            </div>
+          </div>
+          <div class="row">
+            <div>
+              <label>Maker / User ID</label>
+              <input id="payActorId" value="maker.042" />
+            </div>
+            <div>
+              <label>Actor Role</label>
+              <select id="payActorRole">
+                <option value="MAKER">MAKER</option>
+                <option value="RESEARCHER">RESEARCHER</option>
+                <option value="ADMIN">ADMIN</option>
+              </select>
+            </div>
+          </div>
+          <div class="actions">
+            <button type="button" onclick="initiatePayment()">Initiate</button>
+            <button type="button" class="ghost" onclick="newIdemKey()">New Key</button>
+          </div>
+          <pre id="payOut">Ready.</pre>
         </div>
       </div>
-      <pre id="auditOut">Select or paste a transaction UUID to inspect audit logs or sandbox state.</pre>
-    </section>
+    </details>
   </div>
 
   <script>
@@ -661,41 +857,58 @@ _HTML_PAGE = """<!DOCTYPE html>
       sgst_amount: "90.00",
       igst_rate: "18.00",
       igst_amount: "0.00",
-      gst_amount: "180.00",
       tds_rate: "0.00",
       tds_amount: "0.00",
+      gst_amount: "180.00",
       total_payable: "1180.00"
     };
-
     const SAMPLE_FBR_IGST = {
-      ...SAMPLE_FBR,
-      fbr_number: "9999000222",
-      request_id: 200222,
+      fbr_number: "9999000501",
+      request_id: 100501,
+      bkg_confirmation_id: 200501,
+      cust_inst_id: 42,
+      equip_id: 2045,
+      res_usr_id: 8821,
       user_cat: "INDUSTRY",
-      user_gstin: "27AABCS1429B1ZS",
-      rate_per_unit: "500.00",
+      fbr_stage: "SLOT_ALLOCATED",
+      invoice_info: "REGULAR",
+      user_gstin: "27AAACI1234F1Z5",
+      rate_per_unit: "1250.00",
       usage_units: 4,
-      usage_amount: "2000.00",
-      base_amount: "2000.00",
+      usage_amount: "5000.00",
+      additional_amount: "0.00",
+      other_amount: "0.00",
+      discount_amount: "0.00",
+      base_amount: "5000.00",
       gst_type: "INTERSTATE",
       cgst_rate: "0.00",
       cgst_amount: "0.00",
       sgst_rate: "0.00",
       sgst_amount: "0.00",
       igst_rate: "18.00",
-      igst_amount: "360.00",
-      gst_amount: "360.00",
-      total_payable: "2360.00"
+      igst_amount: "900.00",
+      tds_rate: "0.00",
+      tds_amount: "0.00",
+      gst_amount: "900.00",
+      total_payable: "5900.00"
     };
-
     const SAMPLE_FBR_ZERO = {
-      ...SAMPLE_FBR,
-      fbr_number: "9999000333",
-      request_id: 300333,
+      fbr_number: "9999000900",
+      request_id: 100900,
+      bkg_confirmation_id: 200900,
+      cust_inst_id: 42,
+      equip_id: 1001,
+      res_usr_id: 7781,
       user_cat: "INTERNAL_SAME_DEPT",
+      fbr_stage: "SLOT_ALLOCATED",
+      invoice_info: "NO_INVOICE",
+      user_gstin: "",
       rate_per_unit: "0.00",
-      usage_units: 4,
+      usage_units: 1,
       usage_amount: "0.00",
+      additional_amount: "0.00",
+      other_amount: "0.00",
+      discount_amount: "0.00",
       base_amount: "0.00",
       gst_type: "INTRASTATE",
       cgst_rate: "0.00",
@@ -704,68 +917,91 @@ _HTML_PAGE = """<!DOCTYPE html>
       sgst_amount: "0.00",
       igst_rate: "0.00",
       igst_amount: "0.00",
+      tds_rate: "0.00",
+      tds_amount: "0.00",
       gst_amount: "0.00",
       total_payable: "0.00"
     };
-
     let activeQrTxn = null;
+    let lastLoadedFbr = null;
 
     const STATUS_LABELS = {
-      PENDING_GATEWAY: "Awaiting Online Payment",
-      PENDING_VERIFICATION: "Pending Finance Verification",
+      FETCHED: "FBR Ready",
+      INITIATED: "Started",
+      PENDING_GATEWAY: "Waiting for QR Pay",
+      PENDING_VERIFICATION: "Waiting for Finance",
       SUCCESS: "Paid & Confirmed",
-      FAILED: "Payment Failed",
+      FAILED: "Failed",
       CANCELLED: "Cancelled",
-      REVERSED: "Refunded / Reversed"
+      REVERSED: "Refunded"
     };
     const CATEGORY_LABELS = {
-      EXTERNAL_ACADEMIC: "External Academic User",
-      INTERNAL_SAME_DEPT: "Internal Department User",
-      INTERNAL_DIFF_DEPT: "Internal (Other Department)",
+      EXTERNAL_ACADEMIC: "Academic User",
+      INTERNAL_SAME_DEPT: "Internal (Same Dept)",
+      INTERNAL_DIFF_DEPT: "Internal (Other Dept)",
       INDUSTRY: "Industry User",
-      NATIONAL_LAB: "National Research Lab",
-      STARTUP: "Start-up Enterprise",
-      INTERNATIONAL: "International User"
+      NATIONAL_LAB: "National Lab",
+      STARTUP: "Start-up",
+      INTERNATIONAL: "International"
     };
     const STAGE_LABELS = {
       SLOT_ALLOCATED: "Slot Allocated",
-      PENDING: "Pending Review",
-      EXECUTED: "Analysis Completed"
+      PENDING: "Pending",
+      EXECUTED: "Completed"
     };
     const GST_LABELS = {
       INTRASTATE: "Intrastate (CGST + SGST)",
       INTERSTATE: "Interstate (IGST)"
     };
     const MODE_LABELS = {
-      GATEWAY: "Online Payment Gateway",
-      OFFLINE: "Offline / Institutional Transfer",
-      ZERO_PAYMENT: "Internal Fee Waiver (No Fee)"
+      GATEWAY: "UPI / Online",
+      OFFLINE: "Bank / Grant",
+      ZERO_PAYMENT: "Zero-Fee Waiver"
     };
     function labelOf(map, key) { return map[key] || key || "-"; }
 
-    function setUserStep(stepNum) {
+    function setUserStep(stepNum, allDone = false) {
       for (let i = 1; i <= 4; i++) {
         const el = document.getElementById(`stp${i}`);
         if (!el) continue;
-        el.classList.toggle("done", i < stepNum);
-        el.classList.toggle("active", i === stepNum);
+        el.classList.toggle("done", allDone || i < stepNum);
+        el.classList.toggle("active", !allDone && i === stepNum);
       }
     }
 
     function switchMode(mode) {
       const isUser = mode === "user";
       document.getElementById("userView").classList.toggle("hidden", !isUser);
-      document.getElementById("userStepper").classList.toggle("hidden", !isUser);
       document.getElementById("adminView").classList.toggle("hidden", isUser);
       document.getElementById("tabUserBtn").classList.toggle("active", isUser);
       document.getElementById("tabAdminBtn").classList.toggle("active", !isUser);
-      if (!isUser) refreshPending();
+      if (!isUser) {
+        refreshPending();
+        loadAccountingHealth();
+      }
+    }
+
+    function pickMethod(method) {
+      document.getElementById("usrMethodSelect").value = method;
+      toggleUserMethodFields();
     }
 
     function toggleUserMethodFields() {
       const choice = document.getElementById("usrMethodSelect").value;
+      ["UPI_QR", "GRANT", "OFFLINE_BANK", "ZERO"].forEach(m => {
+        const btn = document.getElementById(`pill${m}`);
+        if (btn) btn.classList.toggle("active", m === choice);
+      });
       document.getElementById("usrGrantBox").classList.toggle("hidden", choice !== "GRANT");
       document.getElementById("usrBankBox").classList.toggle("hidden", choice !== "OFFLINE_BANK");
+    }
+
+    function setStatusBanner(elId, kind, html) {
+      const el = document.getElementById(elId);
+      if (!el) return;
+      el.className = `status-banner ${kind}`;
+      el.innerHTML = html;
+      el.classList.remove("hidden");
     }
 
     async function apiCall(url, opts = {}) {
@@ -788,15 +1024,17 @@ _HTML_PAGE = """<!DOCTYPE html>
         body: JSON.stringify(target)
       });
       document.getElementById("usrFbr").value = target.fbr_number;
-      if (preset === "ZERO") {
-        document.getElementById("usrMethodSelect").value = "ZERO";
-        toggleUserMethodFields();
-      }
+      document.getElementById("qrContainer").classList.add("hidden");
+      document.getElementById("usrReceipt").classList.add("hidden");
+      document.getElementById("usrStatusArea").classList.add("hidden");
+      pickMethod(preset === "ZERO" ? "ZERO" : "UPI_QR");
       await loadUserFbr();
     }
 
     async function loadUserFbr() {
       const fbrNo = document.getElementById("usrFbr").value.trim();
+      const actorBadge = document.getElementById("topActorBadge");
+      if (actorBadge) actorBadge.textContent = document.getElementById("usrActorId").value.trim() || "researcher.felix";
       const box = document.getElementById("usrFbrCard");
       const res = await apiCall(`/api/v1/fbr/${encodeURIComponent(fbrNo)}`, {
         headers: {
@@ -805,61 +1043,93 @@ _HTML_PAGE = """<!DOCTYPE html>
         }
       });
       if (res.status !== 200) {
-        box.innerHTML = `<span style="color:var(--err);">Could not load booking ${fbrNo} (HTTP ${res.status}). Click "External Academic Sample".</span>`;
+        box.innerHTML = `<div class="status-banner warn">FBR ${fbrNo} not loaded. Click <strong>Academic Sample (₹1,180)</strong> above.</div>`;
         return;
       }
       const f = res.body.fbr;
+      lastLoadedFbr = f;
+      const txns = res.body.transactions || [];
       let rp = {};
       try {
         rp = typeof f.raw_payload === "string" ? JSON.parse(f.raw_payload || "{}") : (f.raw_payload || {});
       } catch (_) {}
       const rateUnit = rp.rate_per_unit || "-";
       const usageUnits = rp.usage_units ?? "-";
-      const addlAmt = rp.additional_amount || "0.00";
-      const discAmt = rp.discount_amount || "0.00";
-      const catLabel = labelOf(CATEGORY_LABELS, f.user_cat);
-      const stageLabel = labelOf(STAGE_LABELS, f.fbr_stage);
       const gstLabel = labelOf(GST_LABELS, f.gst_type);
-      const latestTxn = (res.body.transactions && res.body.transactions[0]) || null;
+
+      document.getElementById("billGstinVal").value = f.user_gstin || "Not Provided";
+      document.getElementById("billTaxTypeVal").value = gstLabel;
+      document.getElementById("billTotalVal").value = `₹${f.total_payable}`;
+      document.getElementById("payHeroAmount").textContent = `₹${f.total_payable}`;
+      document.getElementById("payHeroMeta").innerHTML = `FBR ${f.fbr_number}<br/>${gstLabel}`;
+      document.getElementById("usrPayBtn").textContent = `Pay ₹${f.total_payable} Now`;
+
       box.innerHTML = `
-        <div class="summary-grid">
-          <div><strong>Booking / Equipment:</strong> ${f.fbr_number} (#${f.equip_id})</div>
-          <div><strong>Booking Stage:</strong> ${stageLabel}</div>
-          <div><strong>Request ID:</strong> ${f.request_id}</div>
-          <div><strong>User Category:</strong> ${catLabel}</div>
-          <div><strong>Usage Rate:</strong> ₹${rateUnit} x ${usageUnits} units</div>
-          <div><strong>Additional / Discount:</strong> ₹${addlAmt} / ₹${discAmt}</div>
-          <div><strong>Base Charge:</strong> ₹${f.base_amount}</div>
-          <div><strong>Tax (${gstLabel}):</strong> ₹${f.gst_amount}</div>
-          <div><strong>Billing GSTIN:</strong> ${f.user_gstin || "Not Provided"}</div>
-          <div><strong>TDS Credit:</strong> ₹${f.tds_amount || "0.00"}</div>
+        <div class="kv-list">
+          <div class="kv-label">FBR / Request ID</div><div class="kv-val">${f.fbr_number} / ${f.request_id}</div>
+          <div class="kv-label">Equipment</div><div class="kv-val">#${f.equip_id}</div>
+          <div class="kv-label">User Category</div><div class="kv-val">${labelOf(CATEGORY_LABELS, f.user_cat)}</div>
+          <div class="kv-label">Stage / GSTIN</div><div class="kv-val">${labelOf(STAGE_LABELS, f.fbr_stage)} | ${f.user_gstin || "None"}</div>
         </div>
-        <div class="total-amount">Total Payable (Including GST): ₹${f.total_payable}</div>
-        <div class="warn-note">Category Accuracy Check: Please ensure <strong>${catLabel}</strong> matches your registered I-STEM user profile to prevent requisition rejection.</div>
-        ${latestTxn ? `<div class="muted" style="margin-top:6px;">Latest Attempt: <code>${latestTxn.trans_ref_id}</code> <span class="pill ${latestTxn.status}">${labelOf(STATUS_LABELS, latestTxn.status)}</span></div>` : ""}
+        <table>
+          <thead><tr><th>Item</th><th>Detail</th><th class="num">Amount</th></tr></thead>
+          <tbody>
+            <tr><td>Usage Fee</td><td>₹${rateUnit} x ${usageUnits} unit(s)</td><td class="num">₹${f.base_amount}</td></tr>
+            <tr><td>GST</td><td>${gstLabel}</td><td class="num">₹${f.gst_amount}</td></tr>
+            <tr><td>TDS</td><td>Credit</td><td class="num">₹${f.tds_amount || "0.00"}</td></tr>
+            <tr style="background:#f8fafc;font-weight:700;"><td>Total Payable</td><td>Incl. GST</td><td class="num">₹${f.total_payable}</td></tr>
+          </tbody>
+        </table>
       `;
-      if (latestTxn && latestTxn.status === "SUCCESS") setUserStep(4);
-      else if (latestTxn) setUserStep(3);
-      else setUserStep(2);
+
+      const histEl = document.getElementById("usrTxnHistory");
+      if (txns.length === 0) {
+        histEl.innerHTML = `<div class="muted">No payment attempts yet. Use <strong>Pay Booking</strong> on the right.</div>`;
+        setUserStep(1);
+      } else {
+        const latest = txns[0];
+        if (latest.status === "SUCCESS" && latest.istem_synced) setUserStep(4, true);
+        else if (latest.status === "SUCCESS") setUserStep(3);
+        else setUserStep(2);
+
+        histEl.innerHTML = `
+          <table>
+            <thead><tr><th>Ref</th><th>Mode</th><th class="num">Amount</th><th>Status</th><th>Action</th></tr></thead>
+            <tbody>
+              ${txns.map(t => `
+                <tr>
+                  <td><code>${t.trans_ref_id}</code></td>
+                  <td>${labelOf(MODE_LABELS, t.payment_mode)}</td>
+                  <td class="num">₹${t.amount_paid}</td>
+                  <td><span class="pill ${t.status}">${labelOf(STATUS_LABELS, t.status)}</span></td>
+                  <td>
+                    <a href="/ui/receipts/${t.transaction_id}" target="_blank" style="text-decoration:none;"><button type="button" class="ghost" style="padding:4px 8px;font-size:11px;">Receipt</button></a>
+                    ${t.status === "PENDING_VERIFICATION" ? `<button type="button" class="secondary" style="padding:4px 8px;font-size:11px;" onclick="switchMode('admin')">Approve</button>` : ""}
+                  </td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        `;
+      }
     }
 
     async function submitUserPayment() {
       const ack = document.getElementById("usrAckCheck");
       if (ack && !ack.checked) {
-        document.getElementById("usrStatusArea").innerHTML = `<span class="pill FAILED">Confirm the I-STEM &amp; Host Facility acknowledgement checkbox before paying.</span>`;
+        setStatusBanner("usrStatusArea", "err", "Tick the I-STEM acknowledgement checkbox under Job &amp; Billing Details first.");
         return;
       }
       const fbrNo = document.getElementById("usrFbr").value.trim();
       const actorId = document.getElementById("usrActorId").value.trim() || "researcher.felix";
       const choice = document.getElementById("usrMethodSelect").value;
-      const idemKey = "user-ui-" + Date.now();
-      let payload = {
+      const payload = {
         fbr_number: fbrNo,
-        idempotency_key: idemKey,
+        idempotency_key: "user-ui-" + Date.now(),
         metadata: {
-          analysis_type: document.getElementById("usrAnalysisType").value.trim() || "Analytical Facility Usage",
+          analysis_type: document.getElementById("usrAnalysisType").value.trim() || "Facility Usage",
           sample_count: Number(document.getElementById("usrSampleCount").value || 1),
-          job_title: document.getElementById("usrJobTitle").value.trim() || "Research Specimen Analysis",
+          job_title: document.getElementById("usrJobTitle").value.trim() || "Specimen Analysis",
           sample_nature: document.getElementById("usrSampleNature").value.trim() || "Solid",
           billing_for: document.getElementById("usrBillingFor").value
         }
@@ -894,16 +1164,16 @@ _HTML_PAGE = """<!DOCTYPE html>
         body: JSON.stringify(payload)
       });
 
-      const logEl = document.getElementById("usrPayLog");
-      logEl.classList.remove("hidden");
-      logEl.textContent = JSON.stringify(res, null, 2);
+      document.getElementById("usrLogWrap").classList.remove("hidden");
+      document.getElementById("usrPayLog").textContent = JSON.stringify(res, null, 2);
 
       const qrBox = document.getElementById("qrContainer");
       const receiptEl = document.getElementById("usrReceipt");
       if (res.status !== 200) {
         qrBox.classList.add("hidden");
         receiptEl.classList.add("hidden");
-        document.getElementById("usrStatusArea").innerHTML = `<span class="pill FAILED">ERROR ${res.status}</span>`;
+        const msg = (res.body && res.body.message) || `Payment failed (HTTP ${res.status}).`;
+        setStatusBanner("usrStatusArea", "err", `<strong>Error:</strong> ${msg}`);
         return;
       }
 
@@ -913,19 +1183,22 @@ _HTML_PAGE = """<!DOCTYPE html>
 
       if (choice === "UPI_QR" && txn.sdk_payload && txn.sdk_payload.upi_intent) {
         const upi = txn.sdk_payload.upi_intent;
-        document.getElementById("usrStatusArea").innerHTML =
-          `Order <code>${txn.gateway_order_id}</code> created. Status: <span class="pill ${txn.status}">${txn.status}</span>`;
+        setStatusBanner("usrStatusArea", "warn", `QR ready for order <code>${txn.gateway_order_id}</code>. Scan or click <strong>Mark QR Paid</strong> below.`);
         document.getElementById("qrImage").src = `/ui/qr.svg?data=${encodeURIComponent(upi)}`;
         document.getElementById("qrMeta").textContent =
-          `VPA: ${txn.sdk_payload.upi_vpa || "istem.sandbox@sbi"} | Amount: ₹${txn.amount_paid} | Ref: ${txn.trans_ref_id}`;
+          `VPA: ${txn.sdk_payload.upi_vpa || "istem.sandbox@sbi"} | ₹${txn.amount_paid} | Ref: ${txn.trans_ref_id}`;
         document.getElementById("qrUriText").textContent = upi;
         qrBox.classList.remove("hidden");
         receiptEl.classList.add("hidden");
-        setUserStep(3);
       } else {
         qrBox.classList.add("hidden");
+        if (txn.status === "PENDING_VERIFICATION") {
+          setStatusBanner("usrStatusArea", "warn",
+            `Submitted (<code>${txn.trans_ref_id}</code>). Waiting for Finance approval. <button type="button" class="secondary" style="margin-left:8px;padding:4px 10px;font-size:12px;" onclick="switchMode('admin')">Open Finance Queue</button>`);
+        } else {
+          setStatusBanner("usrStatusArea", "ok", `Payment confirmed (<code>${txn.trans_ref_id}</code>).`);
+        }
         showUserReceipt(txn, null);
-        setUserStep(txn.status === "SUCCESS" ? 4 : 3);
       }
       await loadUserFbr();
     }
@@ -944,14 +1217,13 @@ _HTML_PAGE = """<!DOCTYPE html>
       });
       if (res.status === 200 && res.body && res.body.webhook_response) {
         const settled = res.body.webhook_response;
-        document.getElementById("usrStatusArea").innerHTML =
-          `Order <code>${settled.gateway_order_id || activeQrTxn.gateway_order_id}</code> updated: <span class="pill ${settled.status}">${settled.status}</span>`;
+        const ok = settled.status === "SUCCESS";
+        setStatusBanner("usrStatusArea", ok ? "ok" : "err",
+          `Order <code>${settled.gateway_order_id || activeQrTxn.gateway_order_id}</code>: <strong>${labelOf(STATUS_LABELS, settled.status)}</strong>`);
         showUserReceipt(settled, res.body.latest_istem_callback);
         await loadUserFbr();
-        setUserStep(settled.status === "SUCCESS" ? 4 : 3);
       } else {
-        document.getElementById("usrReceipt").classList.remove("hidden");
-        document.getElementById("usrReceipt").textContent = JSON.stringify(res, null, 2);
+        setStatusBanner("usrStatusArea", "err", "Could not update QR status.");
       }
     }
 
@@ -959,16 +1231,16 @@ _HTML_PAGE = """<!DOCTYPE html>
       const receiptEl = document.getElementById("usrReceipt");
       receiptEl.classList.remove("hidden");
       receiptEl.innerHTML = `
-        <div><strong>Transaction Receipt</strong> <span class="pill ${txn.status}">${labelOf(STATUS_LABELS, txn.status)}</span></div>
+        <div><strong>Payment Summary</strong> <span class="pill ${txn.status}">${labelOf(STATUS_LABELS, txn.status)}</span></div>
         <div class="summary-grid" style="margin-top:8px;">
-          <div><strong>Transaction Reference:</strong> ${txn.trans_ref_id}</div>
-          <div><strong>Amount Paid:</strong> ₹${txn.amount_paid}</div>
-          <div><strong>Payment Method:</strong> ${labelOf(MODE_LABELS, txn.payment_mode)}</div>
-          <div><strong>Bank / Grant Ref:</strong> ${txn.fund_ref_no || "-"}</div>
-          <div><strong>I-STEM Portal Sync:</strong> ${txn.istem_synced ? "Confirmed" : "Pending Confirmation"}</div>
-          <div><strong>Sync Attempts:</strong> ${txn.istem_sync_attempts}</div>
+          <div><strong>Ref:</strong> ${txn.trans_ref_id}</div>
+          <div><strong>Amount:</strong> ₹${txn.amount_paid}</div>
+          <div><strong>Mode:</strong> ${labelOf(MODE_LABELS, txn.payment_mode)}</div>
+          <div><strong>Fund / UTR:</strong> ${txn.fund_ref_no || "-"}</div>
+          <div><strong>I-STEM Sync:</strong> ${txn.istem_synced ? "Synced" : "Pending"}</div>
+          <div><strong>Attempts:</strong> ${txn.istem_sync_attempts}</div>
         </div>
-        ${cb ? `<div class="muted" style="margin-top:8px;">I-STEM Notification: <code>${labelOf(STATUS_LABELS, cb.stat_pmt)}</code> | Booking <code>${cb.booking_ref}</code> | ${cb.callback_time}</div>` : ""}
+        ${cb ? `<div class="muted" style="margin-top:6px;">Callback: <code>${cb.stat_pmt}</code> | Booking <code>${cb.booking_ref}</code></div>` : ""}
         <div class="actions">
           <a href="/ui/receipts/${txn.transaction_id}" target="_blank" style="text-decoration:none;"><button type="button" class="secondary">Open Printable FBR Receipt</button></a>
         </div>
@@ -985,12 +1257,8 @@ _HTML_PAGE = """<!DOCTYPE html>
 
     async function ingestFbr() {
       let payload;
-      try {
-        payload = JSON.parse(document.getElementById("fbrJson").value);
-      } catch (e) {
-        document.getElementById("fbrOut").textContent = "Invalid JSON: " + e;
-        return;
-      }
+      try { payload = JSON.parse(document.getElementById("fbrJson").value); }
+      catch (e) { document.getElementById("fbrOut").textContent = "Invalid JSON: " + e; return; }
       const res = await apiCall("/api/v1/fbr/ingest", {
         method: "POST",
         headers: {
@@ -1029,11 +1297,10 @@ _HTML_PAGE = """<!DOCTYPE html>
         })
       });
       document.getElementById("payOut").textContent = JSON.stringify(res, null, 2);
-      if (res.body && res.body.transaction_id) {
-        document.getElementById("lookupTxnId").value = res.body.transaction_id;
-      }
+      if (res.body && res.body.transaction_id) document.getElementById("lookupTxnId").value = res.body.transaction_id;
       newIdemKey();
       await refreshPending();
+      await loadAccountingHealth();
     }
 
     async function refreshPending() {
@@ -1045,26 +1312,27 @@ _HTML_PAGE = """<!DOCTYPE html>
       });
       const tbody = document.getElementById("pendingBody");
       if (res.status !== 200 || !Array.isArray(res.body)) {
-        tbody.innerHTML = '<tr><td colspan="7">' + JSON.stringify(res) + '</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="7" class="muted">Could not load queue.</td></tr>';
         return;
       }
+      document.getElementById("kpiPendingVal").textContent = String(res.body.length);
       if (res.body.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="7" class="muted">No transactions awaiting Checker verification.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="7" class="muted">All caught up. No pending items.</td></tr>';
         return;
       }
       tbody.innerHTML = res.body.map(t => `
         <tr>
-          <td><code>${t.transaction_id}</code><br/><span class="muted">${t.trans_ref_id}</span></td>
-          <td>${t.fbr_number}<br/><span class="muted">${t.payment_mode} / ${t.adapter_name}</span></td>
-          <td>₹${t.amount_paid}</td>
-          <td>${t.fund_ref_no || "-"}<br/><span class="muted">${t.grant_code || ""}</span></td>
+          <td><code>${t.trans_ref_id}</code><br/><span class="muted">${t.transaction_id.slice(0, 8)}...</span></td>
+          <td>${t.fbr_number}<br/><span class="muted">${t.payment_mode}</span></td>
+          <td class="num">₹${t.amount_paid}</td>
+          <td>${t.fund_ref_no || "-"} ${t.grant_code ? `<br/><span class="muted">${t.grant_code}</span>` : ""}</td>
           <td>${t.maker_id || "-"}</td>
-          <td><span class="pill ${t.status}">${t.status}</span></td>
-          <td class="actions">
-            <button type="button" class="approve" onclick="verifyTxn('${t.transaction_id}', true)">Approve</button>
-            <button type="button" class="reject" onclick="verifyTxn('${t.transaction_id}', false)">Reject</button>
-            <button type="button" class="secondary" onclick="selectTxn('${t.transaction_id}')">Inspect</button>
-            <a href="/ui/receipts/${t.transaction_id}" target="_blank" style="text-decoration:none;"><button type="button" class="secondary">Receipt</button></a>
+          <td><span class="pill ${t.status}">${labelOf(STATUS_LABELS, t.status)}</span></td>
+          <td class="actions" style="margin-top:0;">
+            <button type="button" class="approve" style="padding:5px 10px;font-size:12px;" onclick="verifyTxn('${t.transaction_id}', true)">Approve</button>
+            <button type="button" class="reject" style="padding:5px 10px;font-size:12px;" onclick="verifyTxn('${t.transaction_id}', false)">Reject</button>
+            <button type="button" class="ghost" style="padding:5px 10px;font-size:12px;" onclick="selectTxn('${t.transaction_id}')">Audit</button>
+            <a href="/ui/receipts/${t.transaction_id}" target="_blank" style="text-decoration:none;"><button type="button" class="secondary" style="padding:5px 10px;font-size:12px;">Receipt</button></a>
           </td>
         </tr>
       `).join("");
@@ -1085,12 +1353,22 @@ _HTML_PAGE = """<!DOCTYPE html>
         },
         body: JSON.stringify({
           approved,
-          remarks: approved ? "Verified in localhost UI" : "Rejected in localhost UI"
+          remarks: approved ? "Approved in Finance Console" : "Rejected in Finance Console"
         })
       });
       document.getElementById("actionOut").textContent = JSON.stringify(res, null, 2);
       document.getElementById("lookupTxnId").value = id;
+      if (res.status === 200) {
+        const s = res.body.status;
+        setStatusBanner("actionBanner", approved ? "ok" : "warn",
+          `Transaction <code>${res.body.trans_ref_id}</code> marked <strong>${labelOf(STATUS_LABELS, s)}</strong>.`);
+      } else {
+        const msg = (res.body && (res.body.message || res.body.detail)) || "Verification blocked.";
+        setStatusBanner("actionBanner", "err", `<strong>Blocked:</strong> ${msg}`);
+      }
       await refreshPending();
+      await loadAccountingHealth();
+      await lookupAudit();
     }
 
     async function runReconcile() {
@@ -1099,6 +1377,9 @@ _HTML_PAGE = """<!DOCTYPE html>
         headers: { "X-Actor-Id": "admin.ui", "X-Actor-Role": "ADMIN" }
       });
       document.getElementById("actionOut").textContent = JSON.stringify(res, null, 2);
+      setStatusBanner("actionBanner", res.status === 200 ? "ok" : "err",
+        res.status === 200 ? "Reconciliation cycle completed." : "Reconciliation failed.");
+      await loadAccountingHealth();
     }
 
     async function loadExceptions() {
@@ -1106,20 +1387,38 @@ _HTML_PAGE = """<!DOCTYPE html>
         headers: { "X-Actor-Id": "admin.ui", "X-Actor-Role": "ADMIN" }
       });
       document.getElementById("actionOut").textContent = JSON.stringify(res, null, 2);
+      const count = Array.isArray(res.body) ? res.body.length : (res.body && res.body.total) || 0;
+      document.getElementById("kpiExcVal").textContent = String(count);
+      setStatusBanner("actionBanner", count === 0 ? "ok" : "warn", `Reconciliation exceptions: <strong>${count}</strong>.`);
     }
 
     async function loadAccountingHealth() {
       const headers = { "X-Actor-Id": "admin.ui", "X-Actor-Role": "ADMIN" };
-      const [trial, outbox] = await Promise.all([
+      const [trial, outbox, exc] = await Promise.all([
         apiCall("/api/v1/ledger/trial-balance", { headers }),
-        apiCall("/api/v1/outbox/stats", { headers })
+        apiCall("/api/v1/outbox/stats", { headers }),
+        apiCall("/api/v1/reconcile/exceptions", { headers })
       ]);
-      document.getElementById("actionOut").textContent = JSON.stringify({ trial_balance: trial, outbox }, null, 2);
+      document.getElementById("actionOut").textContent = JSON.stringify({ trial_balance: trial, outbox, exc }, null, 2);
+      if (trial.status === 200 && trial.body) {
+        document.getElementById("kpiTrialVal").textContent = trial.body.is_balanced ? "Balanced" : "Mismatch";
+        document.getElementById("kpiTrialSub").textContent = `Dr ₹${trial.body.total_debits} / Cr ₹${trial.body.total_credits}`;
+      }
+      if (outbox.status === 200 && outbox.body) {
+        const b = outbox.body;
+        document.getElementById("kpiOutboxVal").textContent = `${b.delivered ?? 0} Sent`;
+        document.getElementById("kpiOutboxSub").textContent = `${b.pending ?? 0} Pending | ${b.dead_letter ?? 0} Failed`;
+      }
+      if (exc.status === 200) {
+        const cnt = Array.isArray(exc.body) ? exc.body.length : 0;
+        document.getElementById("kpiExcVal").textContent = String(cnt);
+      }
     }
 
     async function loadSandboxStatus() {
       const res = await apiCall("/sandbox/state");
       document.getElementById("auditOut").textContent = JSON.stringify(res, null, 2);
+      document.getElementById("auditSummary").innerHTML = `<div class="status-banner ok">Sandbox state loaded below in Raw Audit JSON.</div>`;
     }
 
     async function lookupAudit() {
@@ -1130,6 +1429,16 @@ _HTML_PAGE = """<!DOCTYPE html>
         headers: { "X-Actor-Role": "CHECKER" }
       });
       document.getElementById("auditOut").textContent = JSON.stringify({ transaction: txn, audit }, null, 2);
+      const t = txn.body || {};
+      const logs = Array.isArray(audit.body) ? audit.body : [];
+      document.getElementById("auditSummary").innerHTML = `
+        <div class="kv-list" style="margin-top:8px;">
+          <div class="kv-label">Ref / Status</div><div class="kv-val"><code>${t.trans_ref_id || id}</code> <span class="pill ${t.status || ""}">${labelOf(STATUS_LABELS, t.status)}</span></div>
+          <div class="kv-label">Amount / Mode</div><div class="kv-val">₹${t.amount_paid || "-"} (${labelOf(MODE_LABELS, t.payment_mode)})</div>
+          <div class="kv-label">Audit Events</div><div class="kv-val">${logs.length} recorded</div>
+        </div>
+        ${logs.length ? `<table><thead><tr><th>Action</th><th>From -> To</th><th>Actor</th></tr></thead><tbody>${logs.map(l => `<tr><td>${l.action || "-"}</td><td>${l.previous_status || "-"} -> ${l.new_status || "-"}</td><td>${l.actor_id || "-"}</td></tr>`).join("")}</tbody></table>` : ""}
+      `;
     }
 
     async function refundTxn() {
@@ -1142,9 +1451,11 @@ _HTML_PAGE = """<!DOCTYPE html>
           "X-Actor-Id": "admin.ui",
           "X-Actor-Role": "ADMIN"
         },
-        body: JSON.stringify({ reason: "Refund triggered from localhost UI" })
+        body: JSON.stringify({ reason: "Refund from Finance Console" })
       });
       document.getElementById("auditOut").textContent = JSON.stringify(res, null, 2);
+      await lookupAudit();
+      await loadAccountingHealth();
     }
 
     function openReceipt() {
