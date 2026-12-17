@@ -1,9 +1,11 @@
-from dataclasses import dataclass, field
-from datetime import datetime, timezone
-from enum import Enum
 import random
 import time
-from typing import Any, Awaitable, Callable, TypeVar
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from enum import Enum
+from typing import Any, TypeVar
+
 from pydantic import BaseModel
 
 T = TypeVar("T")
@@ -60,14 +62,14 @@ class CircuitBreaker:
     failure_count: int = 0
     opened_at: float | None = None
     last_error: str | None = None
-    updated_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
     def current_state(self) -> CircuitState:
         if self.state == CircuitState.OPEN and self.opened_at is not None:
             elapsed = self.clock() - self.opened_at
             if elapsed >= self.recovery_timeout_seconds:
                 self.state = CircuitState.HALF_OPEN
-                self.updated_at = datetime.now(timezone.utc)
+                self.updated_at = datetime.now(UTC)
         return self.state
 
     def record_success(self) -> None:
@@ -75,12 +77,12 @@ class CircuitBreaker:
         self.failure_count = 0
         self.opened_at = None
         self.last_error = None
-        self.updated_at = datetime.now(timezone.utc)
+        self.updated_at = datetime.now(UTC)
 
     def record_failure(self, exc: Exception) -> None:
         self.failure_count += 1
         self.last_error = str(exc)
-        self.updated_at = datetime.now(timezone.utc)
+        self.updated_at = datetime.now(UTC)
         if self.state == CircuitState.HALF_OPEN or self.failure_count >= self.failure_threshold:
             self.state = CircuitState.OPEN
             self.opened_at = self.clock()

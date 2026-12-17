@@ -1,6 +1,7 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
+
 from pydantic import BaseModel, Field, field_validator
 
 from app.core.state_machine import (
@@ -131,7 +132,7 @@ class OutboundCallbackPayload(BaseModel):
     amount_paid: Decimal
     currency: str = "INR"
     booking_ref: str
-    callback_time: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    callback_time: datetime = Field(default_factory=lambda: datetime.now(UTC))
     status_updated_by: str
     status_updated_at: datetime
     transaction_date: datetime

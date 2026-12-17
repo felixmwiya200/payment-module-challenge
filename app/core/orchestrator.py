@@ -1,19 +1,21 @@
-from datetime import datetime, timezone
-from decimal import Decimal
-import json
 import logging
+import uuid
+from datetime import UTC, datetime
+from decimal import Decimal
 from typing import Any
 from uuid import UUID
-import uuid
+
 import asyncpg
 
-from app.adapters.base import BasePaymentAdapter, PaymentInitiationRequest, RefundRequest
+from app.adapters.base import (
+    BasePaymentAdapter,
+    PaymentInitiationRequest,
+    RefundRequest,
+)
 from app.adapters.grant_ledger import GrantLedgerAdapter
 from app.adapters.registry import AdapterRegistry
 from app.core.models import CallbackSyncRequest
-from app.db.repository import TransactionRepository
 from app.core.resilience import CircuitBreakerRegistry
-from app.db.ledger import FinancialLedgerService
 from app.core.state_machine import (
     OfflinePaymentMethod,
     PaymentMode,
@@ -21,6 +23,8 @@ from app.core.state_machine import (
     to_istem_callback_status,
     validate_transition,
 )
+from app.db.ledger import FinancialLedgerService
+from app.db.repository import TransactionRepository
 from app.istem_client.client import IStemSandboxClient
 from app.istem_client.mapper import (
     IStemFBRPayload,
@@ -445,7 +449,7 @@ class PaymentOrchestrator:
                 breaker = self.circuits.get_or_create("istem_save_payment")
                 await breaker.call(lambda: self.istem_client.save_payment_details(save_req))
             except Exception as exc:
-                logger.exception("I-STEM save_payment_details failed for %s: %s", trans_ref_id, exc)
+                logger.exception("I-STEM save_payment_details failed for %s", trans_ref_id)
                 await self.repo.mark_callback_failed(conn, txn_id, f"save-payment-details: {exc}")
                 return
 
@@ -460,7 +464,7 @@ class PaymentOrchestrator:
                 status=status,
                 fund_ref_no=fund_ref_no,
                 updated_by=updated_by,
-                transaction_date=datetime.now(timezone.utc),
+                transaction_date=datetime.now(UTC),
             ),
         )
 
@@ -473,7 +477,7 @@ class PaymentOrchestrator:
         if not cb_status:
             return False
 
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         payload = OutboundCallbackPayload(
             trans_ref_id=sync_req.trans_ref_id,
             stat_pmt=cb_status,
@@ -495,7 +499,7 @@ class PaymentOrchestrator:
             await self.repo.mark_callback_synced(conn, sync_req.transaction_id)
             return True
         except Exception as exc:
-            logger.exception("I-STEM callback sync failed for %s: %s", sync_req.trans_ref_id, exc)
+            logger.exception("I-STEM callback sync failed for %s", sync_req.trans_ref_id)
             await self.repo.mark_callback_failed(conn, sync_req.transaction_id, str(exc))
             return False
 

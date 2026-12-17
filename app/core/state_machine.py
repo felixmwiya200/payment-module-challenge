@@ -87,8 +87,11 @@ def validate_transition(
             f"Illegal transition from {current.value} to {target.value}"
         )
 
-    if mode == PaymentMode.OFFLINE and target == TransactionStatus.SUCCESS:
-        if current != TransactionStatus.PENDING_VERIFICATION or not checker_verified:
-            raise InvalidStateTransitionError(
-                "OFFLINE transactions require Maker-Checker approval before SUCCESS"
-            )
+    if (
+        mode == PaymentMode.OFFLINE
+        and target == TransactionStatus.SUCCESS
+        and (current != TransactionStatus.PENDING_VERIFICATION or not checker_verified)
+    ):
+        raise InvalidStateTransitionError(
+            "OFFLINE transactions require Maker-Checker approval before SUCCESS"
+        )

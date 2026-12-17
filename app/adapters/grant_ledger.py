@@ -1,6 +1,7 @@
+import uuid
 from decimal import Decimal
 from typing import Any
-import uuid
+
 import asyncpg
 
 from app.adapters.base import (
@@ -124,9 +125,8 @@ class GrantLedgerAdapter(BasePaymentAdapter):
         if not request.metadata.get("grant_code"):
             raise ValueError("grant_code is required in metadata for GrantLedgerAdapter")
 
-        async with self.db_pool.acquire() as conn:
-            async with conn.transaction():
-                return await self.debit_grant(conn, request)
+        async with self.db_pool.acquire() as conn, conn.transaction():
+            return await self.debit_grant(conn, request)
 
     async def verify_callback(
         self, headers: dict[str, str], raw_body: bytes
@@ -168,6 +168,5 @@ class GrantLedgerAdapter(BasePaymentAdapter):
         )
 
     async def process_refund(self, request: RefundRequest) -> RefundResult:
-        async with self.db_pool.acquire() as conn:
-            async with conn.transaction():
-                return await self.refund_with_conn(conn, request)
+        async with self.db_pool.acquire() as conn, conn.transaction():
+            return await self.refund_with_conn(conn, request)

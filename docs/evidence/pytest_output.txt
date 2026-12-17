@@ -123,7 +123,7 @@ app\__init__.py                               0      0   100%
 app\adapters\__init__.py                      0      0   100%
 app\adapters\base.py                         60      0   100%
 app\adapters\gateway_providers.py            43      2    95%   98, 104
-app\adapters\grant_ledger.py                 60      2    97%   43, 134
+app\adapters\grant_ledger.py                 58      2    97%   44, 134
 app\adapters\offline_bank.py                 23      4    83%   35, 39, 55, 58
 app\adapters\online_gateway.py              100      5    95%   121, 225, 230, 252, 263
 app\adapters\registry.py                     45      1    98%   91
@@ -131,16 +131,16 @@ app\config.py                                44     13    70%   13-19, 43-48
 app\core\__init__.py                          0      0   100%
 app\core\exceptions.py                      109      5    95%   63, 65, 103-104, 178
 app\core\models.py                           88      0   100%
-app\core\orchestrator.py                    205     14    93%   141, 253, 257, 264, 268, 304, 321, 361, 474, 497-500, 515
-app\core\resilience.py                       84      1    99%   44
-app\core\state_machine.py                    35      0   100%
+app\core\orchestrator.py                    204     14    93%   145, 257, 261, 268, 272, 308, 325, 365, 478, 501-504, 519
+app\core\resilience.py                       85      1    99%   46
+app\core\state_machine.py                    34      0   100%
 app\db\__init__.py                            0      0   100%
 app\db\ledger.py                            129      7    95%   76, 103, 127, 157-158, 218, 242
 app\db\outbox.py                             60      0   100%
 app\db\repository.py                         77      6    92%   232-236, 335-339, 344-345
 app\istem_client\__init__.py                  0      0   100%
-app\istem_client\client.py                   59      2    97%   46, 52
-app\istem_client\mapper.py                  104      3    97%   52, 86, 92
+app\istem_client\client.py                   59      2    97%   47, 53
+app\istem_client\mapper.py                  104      3    97%   53, 87, 93
 app\main.py                                 205     34    83%   91-136, 168-169, 227, 283, 309, 330, 334, 340, 548
 app\reconciliation\__init__.py                0      0   100%
 app\reconciliation\settlement_engine.py     161     11    93%   19, 86, 146-151, 193-195, 201-203
@@ -156,5 +156,5 @@ app\ui\receipt.py                           208     10    95%   24, 135, 141, 17
 app\ui\routes.py                             21      2    90%   862-863
 app\ui\simulator.py                         145     37    74%   40-45, 64-65, 105, 107-109, 111-112, 136-144, 152-173, 193-194
 -----------------------------------------------------------------------
-TOTAL                                      2500    207    92%
-================== 87 passed, 8 skipped, 2 warnings in 6.82s ==================
+TOTAL                                      2497    207    92%
+================== 87 passed, 8 skipped, 2 warnings in 4.14s ==================

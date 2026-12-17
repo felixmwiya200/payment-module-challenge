@@ -1,8 +1,9 @@
 from collections.abc import Mapping
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
+
 from pydantic import BaseModel, Field
 
 from app.core.state_machine import (
@@ -101,7 +102,7 @@ class CallbackSyncRequest(BaseModel):
     ) -> "CallbackSyncRequest":
         resolved_status = status or TransactionStatus(row["status"])
         resolved_actor = updated_by or str(row.get("status_updated_by") or "system")
-        resolved_date = transaction_date or row.get("transaction_date") or datetime.now(timezone.utc)
+        resolved_date = transaction_date or row.get("transaction_date") or datetime.now(UTC)
         resolved_ref = str(row.get("fund_ref_no") or row["trans_ref_id"])
         return cls(
             transaction_id=row["transaction_id"],

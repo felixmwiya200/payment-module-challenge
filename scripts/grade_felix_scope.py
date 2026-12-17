@@ -4,14 +4,15 @@ from __future__ import annotations
 
 import argparse
 import ast
-from dataclasses import dataclass
-from datetime import datetime, timezone
 import json
-from pathlib import Path
+import os
 import re
 import subprocess
 import sys
 import tempfile
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -66,10 +67,7 @@ def _run_pytest_with_coverage() -> tuple[bool, int, int, dict[str, dict[str, flo
     with tempfile.TemporaryDirectory() as tmpdir:
         cov_json = Path(tmpdir) / "coverage.json"
         cov_data = Path(tmpdir) / ".coverage"
-        env_patch = {"COVERAGE_FILE": str(cov_data)}
-        import os
-
-        run_env = {**os.environ, **env_patch}
+        run_env = {**os.environ, "COVERAGE_FILE": str(cov_data)}
         cmd = [
             sys.executable,
             "-m",
@@ -79,12 +77,11 @@ def _run_pytest_with_coverage() -> tuple[bool, int, int, dict[str, dict[str, flo
             "--cov=app",
             f"--cov-report=json:{cov_json}",
         ]
-        proc = subprocess.run(cmd, cwd=ROOT, env=run_env, capture_output=True, text=True)
+        proc = subprocess.run(
+            cmd, check=False, cwd=ROOT, env=run_env, capture_output=True, text=True
+        )
         passed = 0
         failed = 0
-        for token in proc.stdout.split():
-            if token.isdigit():
-                continue
         m_pass = re.search(r"(\d+)\s+passed", proc.stdout)
         m_fail = re.search(r"(\d+)\s+failed", proc.stdout)
         if m_pass:
@@ -128,10 +125,14 @@ def _check_orchestrator_no_inline_sql() -> tuple[bool, list[str]]:
     tree = ast.parse(src, filename=rel)
     inline_calls: list[str] = []
     for node in ast.walk(tree):
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
-            if isinstance(node.func.value, ast.Name) and node.func.value.id == "conn":
-                if node.func.attr in {"execute", "fetch", "fetchrow", "fetchval"}:
-                    inline_calls.append(f"{rel}:{node.lineno} calls conn.{node.func.attr}()")
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and isinstance(node.func.value, ast.Name)
+            and node.func.value.id == "conn"
+            and node.func.attr in {"execute", "fetch", "fetchrow", "fetchval"}
+        ):
+            inline_calls.append(f"{rel}:{node.lineno} calls conn.{node.func.attr}()")
     return len(inline_calls) == 0, inline_calls
 
 
@@ -216,6 +217,7 @@ def _check_docs_quality() -> tuple[float, list[str]]:
 def _git_felix_attribution() -> dict[str, object]:
     proc = subprocess.run(
         ["git", "log", "--author=felix", "--oneline"],
+        check=False,
         cwd=ROOT,
         capture_output=True,
         text=True,
@@ -341,7 +343,7 @@ def evaluate_felix_scope() -> dict[str, object]:
     max_score = round(sum(c.maximum for c in categories), 2)
 
     return {
-        "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "generated_at_utc": datetime.now(UTC).isoformat(),
         "total_score": total_score,
         "max_score": max_score,
         "categories": [

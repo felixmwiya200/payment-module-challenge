@@ -1,6 +1,6 @@
-from contextvars import ContextVar
 import logging
 import re
+from contextvars import ContextVar
 from typing import Any
 from uuid import uuid4
 

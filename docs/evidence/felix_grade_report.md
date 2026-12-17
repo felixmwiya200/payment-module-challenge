@@ -1,10 +1,10 @@
 # Felix Scope Assessment Report (I-STEM Payment Integration Module)
 
-- **Generated (UTC):** 2026-12-17T04:32:07.163433+00:00
+- **Generated (UTC):** 2026-12-17T04:37:34.915125+00:00
 - **Overall Score:** **100.0 / 100.0**
-- **Aggregate Owned Python Coverage:** **90.05%**
-- **Author Attribution (`felix`):** 32 commits (`fa50f5e refactor,fix: route orchestrator through TransactionRepository, harden FBR schema, and guard save_payment_details`)
-- **Owned Files Total Lines:** 1867 lines across Python, SQL, and documentation
+- **Aggregate Owned Python Coverage:** **90.01%**
+- **Author Attribution (`felix`):** 33 commits (`8940b7d feat: add Felix scope grader, idempotency fingerprinting, selective breakers, and expanded SOP`)
+- **Owned Files Total Lines:** 1878 lines across Python, SQL, and documentation
 
 ## Rubric Breakdown
 
@@ -58,12 +58,12 @@
 - institutional_sop.md documents circuit-breaker & retry escalation: PASS
 
 ### 6. Automated Coverage on Owned Code (10.0 / 10.0)
-- Aggregate owned statement coverage: 90.05% (670/744)
+- Aggregate owned statement coverage: 90.01% (667/741)
 - app/core/exceptions.py: 94.5%
 - app/core/models.py: 100.0%
-- app/core/orchestrator.py: 72.7%
+- app/core/orchestrator.py: 72.5%
 - app/core/resilience.py: 98.8%
 - app/core/state_machine.py: 100.0%
 - app/istem_client/client.py: 89.8%
 - app/istem_client/mapper.py: 97.1%
-- app/adapters/grant_ledger.py: 96.7%
+- app/adapters/grant_ledger.py: 96.6%
