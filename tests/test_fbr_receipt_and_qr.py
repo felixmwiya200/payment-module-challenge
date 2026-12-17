@@ -87,3 +87,13 @@ def test_json_and_printable_html_receipt_with_gst_tds_audit_and_qr() -> None:
         and "Institutional Custody" in res_html.text
     )
     assert client.get(f"/api/v1/receipts/{uuid4()}").status_code == 404
+
+    from app.ui.receipt import _compute_tax_breakdown
+
+    interstate = _compute_tax_breakdown(
+        {"amount_paid": Decimal("2360.00")},
+        {"base_amount": Decimal("2000.00"), "gst_type": "INTERSTATE", "gst_amount": Decimal("360.00"), "total_payable": Decimal("2360.00")},
+    )
+    assert interstate.cgst_amount == Decimal("0.00")
+    assert interstate.sgst_amount == Decimal("0.00")
+    assert interstate.igst_amount == Decimal("360.00")

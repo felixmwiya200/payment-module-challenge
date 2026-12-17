@@ -198,7 +198,7 @@ def _compute_tax_breakdown(txn: dict[str, Any], fbr: dict[str, Any] | None) -> T
     tds_amount = _q2(fbr_data.get("tds_amount"))
     raw_gst_type = str(fbr_data.get("gst_type") or ("CGST_SGST" if gst_total > Decimal("0.00") else "NONE")).upper()
 
-    if "IGST" in raw_gst_type:
+    if "IGST" in raw_gst_type or "INTERSTATE" in raw_gst_type:
         cgst, sgst, igst = Decimal("0.00"), Decimal("0.00"), gst_total
     elif gst_total > Decimal("0.00"):
         cgst = _q2(gst_total / Decimal(2))
