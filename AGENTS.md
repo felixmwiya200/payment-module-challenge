@@ -27,3 +27,9 @@ Reusable payment integration middleware connecting institutional payment workflo
 ## 4. Internal State Machine & Maker-Checker Invariant
 - Internal `TransactionStatus`: `FETCHED`, `INITIATED`, `PENDING_GATEWAY`, `PENDING_VERIFICATION`, `SUCCESS`, `FAILED`, `CANCELLED`, `REVERSED`.
 - Any `OFFLINE` payment (`NEFT_RTGS`, `DEMAND_DRAFT`, `PURCHASE_ORDER`, `CREDIT_NOTE`) MUST pass through `PENDING_VERIFICATION` with `checker_id != maker_id` before transitioning to `SUCCESS` or pushing `stat_pmt="SUCCESS"` to I-STEM.
+
+## 5. Database Parity, GST Mapping, & Reference File Hygiene
+- **Cast `asyncpg.Record` Before `.get()`:** Always convert fetched database rows with `dict(row)` before calling `.get(...)` so live PostgreSQL `asyncpg.Record` objects never fail silently where test stubs return `dict`.
+- **Verify SQL Against `db/schema.sql`:** Confirm exact table column names, primary keys, and JSONB metadata fields against `db/schema.sql` (`audit_logs` uses `previous_status`/`new_status`/`metadata`; `transactions` uses `fund_ref_no`; `ledger_entries.entry_id` requires a distinct `uuid4()` per posting row).
+- **GST Enum Parity:** Treat both `IGST` and `INTERSTATE` identically when splitting taxes across ledger postings and receipt breakdowns.
+- **Keep Real Institutional Files Out of Git:** Never stage or commit downloaded portal PDFs, HTML snapshots, bank numbers, GSTINs, or screenshots containing real user or institution data (`docs/37777 (20)/`, `docs/40385/`, `I-stem website/`). Mirror UI patterns using synthetic values only.

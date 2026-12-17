@@ -1,9 +1,9 @@
 # Felix Scope Assessment Report (I-STEM Payment Integration Module)
 
-- **Generated (UTC):** 2026-12-17T09:48:18.762018+00:00
+- **Generated (UTC):** 2026-12-17T09:54:27.479481+00:00
 - **Overall Score:** **100.0 / 100.0**
 - **Aggregate Owned Python Coverage:** **95.94%**
-- **Author Attribution (`felix`):** 39 commits (`60bfdba feat: align User Mode, Maker-Checker, and PDF receipts with I-STEM CRF workflows`)
+- **Author Attribution (`felix`):** 40 commits (`a46c338 fix: display IGST on INTERSTATE receipts matching ledger postings`)
 - **Owned Files Total Lines:** 2100 lines across Python, SQL, and documentation
 
 ## Rubric Breakdown

@@ -40,7 +40,18 @@ def test_json_and_printable_html_receipt_with_gst_tds_audit_and_qr() -> None:
         "fund_ref_no": "UTR44556677", "gateway_order_id": "order_rzp_888", "gateway_payment_id": "pay_rzp_999",
         "maker_id": "researcher.1", "checker_id": None, "amount_paid": Decimal("1180.00"),
     }
-    fbr = {"fbr_number": fbr_num, "request_id": 300456, "base_amount": Decimal("1000.00"), "gst_type": "CGST_SGST", "gst_amount": Decimal("180.00"), "tds_amount": Decimal("20.00"), "total_payable": Decimal("1180.00")}
+    fbr = {
+        "fbr_number": fbr_num,
+        "request_id": 300456,
+        "equip_id": 1001,
+        "user_gstin": "27AABCS1429B1ZS",
+        "base_amount": Decimal("1000.00"),
+        "gst_type": "CGST_SGST",
+        "gst_amount": Decimal("180.00"),
+        "tds_amount": Decimal("20.00"),
+        "total_payable": Decimal("1180.00"),
+        "raw_payload": json.dumps({"usage_units": 4, "rate_per_unit": "250.00"}),
+    }
     ledger = [
         {"account": "GATEWAY_CLEARING", "side": "DEBIT", "amount": Decimal("1180.00"), "narration": "Gateway settlement"},
         {"account": "ISTEM_FACILITY_REVENUE", "side": "CREDIT", "amount": Decimal("1000.00"), "narration": "Facility revenue"},
@@ -76,6 +87,8 @@ def test_json_and_printable_html_receipt_with_gst_tds_audit_and_qr() -> None:
     assert data["correlation_ids"] == ["cid-init-001", "cid-wh-002", "cid-view-003"]
     assert "<svg" in data["qr_verification"]["qr_svg"]
     assert data["amount_in_words"] == "Rupees One Thousand One Hundred and Eighty Only"
+    assert data["user_gstin"] == "27AABCS1429B1ZS"
+    assert "Equipment #1001" in (data["equipment_summary"] or "")
 
     assert client.get(f"/api/v1/receipts/by-fbr/{fbr_num}").status_code == 200
     res_html = client.get(f"/ui/receipts/{txn_id}")

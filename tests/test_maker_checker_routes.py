@@ -897,6 +897,9 @@ async def test_payment_console_ui_endpoint() -> None:
     assert "Seed Interstate (IGST)" in resp.text
     assert "Physical Sample Parcel Note" in resp.text
     assert "loadAccountingHealth()" in resp.text
+    assert "userStepper" in resp.text
+    assert "usrBillingFor" in resp.text
+    assert "usrAckCheck" in resp.text
     assert qr_resp.status_code == 200
     assert qr_resp.headers["content-type"].startswith("image/svg+xml")
     assert "<svg" in qr_resp.text and "<rect" in qr_resp.text

@@ -76,6 +76,8 @@ class FbrPaymentReceipt(BaseModel):
     gateway_payment_id: str | None = None
     maker_id: str | None = None
     checker_id: str | None = None
+    user_gstin: str | None = None
+    equipment_summary: str | None = None
     tax_breakdown: TaxBreakdown
     ledger_postings: list[ReceiptLedgerLine] = Field(default_factory=list)
     correlation_ids: list[str] = Field(default_factory=list)
@@ -295,6 +297,26 @@ class ReceiptService:
         short_code = f"ISTEM-{digest[:12].upper()}"
         qr_payload = json.dumps({"v": 1, "receipt": short_code, "txn": str(txn_uuid), "fbr": fbr_num, "paid": str(tax.amount_paid), "status": status_str, "sig": digest[:24]}, separators=(",", ":"))
 
+        raw_payload_val = (fbr or {}).get("raw_payload")
+        if isinstance(raw_payload_val, str):
+            try:
+                raw_payload_dict = json.loads(raw_payload_val)
+            except json.JSONDecodeError:
+                raw_payload_dict = {}
+        elif isinstance(raw_payload_val, dict):
+            raw_payload_dict = dict(raw_payload_val)
+        else:
+            raw_payload_dict = {}
+        equip_id_val = (fbr or {}).get("equip_id") or raw_payload_dict.get("equip_id")
+        usage_units_val = raw_payload_dict.get("usage_units")
+        rate_per_unit_val = raw_payload_dict.get("rate_per_unit")
+        equip_parts: list[str] = []
+        if equip_id_val:
+            equip_parts.append(f"Equipment #{equip_id_val}")
+        if usage_units_val is not None and rate_per_unit_val is not None:
+            equip_parts.append(f"{usage_units_val} units x INR {rate_per_unit_val}")
+        user_gstin_val = str((fbr or {}).get("user_gstin") or raw_payload_dict.get("user_gstin") or "").strip() or None
+
         return FbrPaymentReceipt(
             receipt_number=f"RCPT-{fbr_num}-{txn_uuid.hex[:6].upper()}",
             issued_at=datetime.now(UTC).isoformat(),
@@ -311,6 +333,8 @@ class ReceiptService:
             gateway_payment_id=str(txn["gateway_payment_id"]) if txn.get("gateway_payment_id") else None,
             maker_id=str(txn["maker_id"]) if txn.get("maker_id") else None,
             checker_id=str(txn["checker_id"]) if txn.get("checker_id") else None,
+            user_gstin=user_gstin_val,
+            equipment_summary=" | ".join(equip_parts) if equip_parts else None,
             tax_breakdown=tax,
             ledger_postings=ledger_lines,
             correlation_ids=seen_cids,
@@ -372,6 +396,7 @@ def render_printable_receipt_html(receipt: FbrPaymentReceipt) -> str:
       <div class="kv"><strong>Payment Mode:</strong> {esc(receipt.payment_mode)} ({esc(receipt.adapter_name)})</div><div class="kv"><strong>Payment Method:</strong> {esc(receipt.payment_method or 'N/A')}</div>
       <div class="kv"><strong>Fund / UTR Ref:</strong> {esc(receipt.fund_ref_no or 'N/A')}</div><div class="kv"><strong>Gateway Order ID:</strong> {esc(receipt.gateway_order_id or 'N/A')}</div>
       <div class="kv"><strong>Maker / Checker:</strong> {esc(receipt.maker_id or '-')} / {esc(receipt.checker_id or '-')}</div><div class="kv"><strong>GST Classification:</strong> {esc(tb.gst_type)}</div>
+      <div class="kv"><strong>User GSTIN:</strong> {esc(receipt.user_gstin or 'Unregistered')}</div><div class="kv"><strong>Facility Rate Info:</strong> {esc(receipt.equipment_summary or 'Standard FBR Tariff')}</div>
     </div>
     <h2>1. Tax &amp; Settlement Breakdown (INR)</h2>
     <table><thead><tr><th>Component</th><th class="num">Amount (INR)</th></tr></thead><tbody>

@@ -160,6 +160,51 @@ _HTML_PAGE = """<!DOCTYPE html>
       padding: 2px 8px;
       border-radius: 999px;
     }
+    .stepper {
+      max-width: 1140px;
+      margin: 14px auto 0;
+      padding: 0 16px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+    .step-item {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-top: 3px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .step-item.active {
+      border-top-color: var(--teal);
+      color: var(--accent);
+      background: #f0fdfa;
+    }
+    .step-item.done {
+      border-top-color: var(--ok);
+      color: var(--ok);
+    }
+    .warn-note {
+      margin-top: 8px;
+      padding: 8px 10px;
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-radius: 6px;
+      font-size: 12px;
+      color: #92400e;
+    }
+    .ack-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--text);
+    }
+    .ack-row input { width: auto; margin-top: 3px; }
     .fbr-summary {
       background: var(--accent-soft);
       border: 1px solid #bfdbfe;
@@ -256,6 +301,13 @@ _HTML_PAGE = """<!DOCTYPE html>
     </div>
   </div>
 
+  <div id="userStepper" class="stepper">
+    <div id="stp1" class="step-item active">1. Equipment &amp; FBR Tariff</div>
+    <div id="stp2" class="step-item">2. Requisition, Billing &amp; Consent</div>
+    <div id="stp3" class="step-item">3. Payment / QR Settlement</div>
+    <div id="stp4" class="step-item">4. Custody &amp; GST Receipt</div>
+  </div>
+
   <!-- USER FRONTEND -->
   <div id="userView" class="grid">
     <section class="card">
@@ -291,6 +343,22 @@ _HTML_PAGE = """<!DOCTYPE html>
           <input id="usrSampleCount" type="number" min="1" value="4" />
         </div>
       </div>
+      <div class="row">
+        <div>
+          <label>Title of Job / Project</label>
+          <input id="usrJobTitle" value="Phase Characterization of Alloy Specimens" />
+        </div>
+        <div>
+          <label>Nature of Samples</label>
+          <input id="usrSampleNature" value="Solid Powder / Non-Hazardous" />
+        </div>
+      </div>
+      <label>Billing For</label>
+      <select id="usrBillingFor">
+        <option value="Logged-in User">Logged-in User</option>
+        <option value="Funded Project (PI)">Funded Project (PI)</option>
+        <option value="Sponsoring Organization">Sponsoring Organization</option>
+      </select>
       <label>Payment Option</label>
       <select id="usrMethodSelect" onchange="toggleUserMethodFields()">
         <option value="UPI_QR">Online Gateway (UPI QR Code / Scan &amp; Pay)</option>
@@ -332,6 +400,11 @@ _HTML_PAGE = """<!DOCTYPE html>
           </div>
         </div>
       </div>
+
+      <label class="ack-row">
+        <input id="usrAckCheck" type="checkbox" checked />
+        <span>I confirm the selected User Category is accurate and agree to acknowledge I-STEM and the host institution in resulting publications or reports.</span>
+      </label>
 
       <div class="actions">
         <button type="button" onclick="submitUserPayment()">Pay Booking Now</button>
@@ -554,6 +627,7 @@ _HTML_PAGE = """<!DOCTYPE html>
       fbr_number: "9999000222",
       request_id: 200222,
       user_cat: "INDUSTRY",
+      user_gstin: "27AABCS1429B1ZS",
       rate_per_unit: "500.00",
       usage_units: 4,
       usage_amount: "2000.00",
@@ -591,9 +665,19 @@ _HTML_PAGE = """<!DOCTYPE html>
 
     let activeQrTxn = null;
 
+    function setUserStep(stepNum) {
+      for (let i = 1; i <= 4; i++) {
+        const el = document.getElementById(`stp${i}`);
+        if (!el) continue;
+        el.classList.toggle("done", i < stepNum);
+        el.classList.toggle("active", i === stepNum);
+      }
+    }
+
     function switchMode(mode) {
       const isUser = mode === "user";
       document.getElementById("userView").classList.toggle("hidden", !isUser);
+      document.getElementById("userStepper").classList.toggle("hidden", !isUser);
       document.getElementById("adminView").classList.toggle("hidden", isUser);
       document.getElementById("tabUserBtn").classList.toggle("active", isUser);
       document.getElementById("tabAdminBtn").classList.toggle("active", !isUser);
@@ -647,22 +731,43 @@ _HTML_PAGE = """<!DOCTYPE html>
         return;
       }
       const f = res.body.fbr;
+      let rp = {};
+      try {
+        rp = typeof f.raw_payload === "string" ? JSON.parse(f.raw_payload || "{}") : (f.raw_payload || {});
+      } catch (_) {}
+      const rateUnit = rp.rate_per_unit || "-";
+      const usageUnits = rp.usage_units ?? "-";
+      const addlAmt = rp.additional_amount || "0.00";
+      const discAmt = rp.discount_amount || "0.00";
       const latestTxn = (res.body.transactions && res.body.transactions[0]) || null;
       box.innerHTML = `
         <div class="summary-grid">
-          <div><strong>FBR:</strong> ${f.fbr_number}</div>
+          <div><strong>FBR / Equipment:</strong> ${f.fbr_number} (#${f.equip_id})</div>
           <div><strong>Stage:</strong> ${f.fbr_stage}</div>
           <div><strong>Booking Ref:</strong> ${f.request_id}</div>
-          <div><strong>Category:</strong> ${f.user_cat}</div>
-          <div><strong>Base:</strong> ₹${f.base_amount}</div>
+          <div><strong>User Category:</strong> ${f.user_cat}</div>
+          <div><strong>Usage Rate:</strong> ₹${rateUnit} x ${usageUnits} units</div>
+          <div><strong>Addl / Discount:</strong> ₹${addlAmt} / ₹${discAmt}</div>
+          <div><strong>Base Amount:</strong> ₹${f.base_amount}</div>
           <div><strong>GST (${f.gst_type}):</strong> ₹${f.gst_amount}</div>
+          <div><strong>Billing State / GSTIN:</strong> ${f.user_gstin || "Unregistered"}</div>
+          <div><strong>TDS Receivable:</strong> ₹${f.tds_amount || "0.00"}</div>
         </div>
-        <div class="total-amount">Total Payable: ₹${f.total_payable}</div>
+        <div class="total-amount">Total Payable (Incl. GST): ₹${f.total_payable}</div>
+        <div class="warn-note">Category Accuracy Check: ensure <strong>${f.user_cat}</strong> matches your registered I-STEM user profile to prevent requisition rejection.</div>
         ${latestTxn ? `<div class="muted" style="margin-top:6px;">Latest Attempt: <code>${latestTxn.trans_ref_id}</code> <span class="pill ${latestTxn.status}">${latestTxn.status}</span></div>` : ""}
       `;
+      if (latestTxn && latestTxn.status === "SUCCESS") setUserStep(4);
+      else if (latestTxn) setUserStep(3);
+      else setUserStep(2);
     }
 
     async function submitUserPayment() {
+      const ack = document.getElementById("usrAckCheck");
+      if (ack && !ack.checked) {
+        document.getElementById("usrStatusArea").innerHTML = `<span class="pill FAILED">Confirm the I-STEM &amp; Host Facility acknowledgement checkbox before paying.</span>`;
+        return;
+      }
       const fbrNo = document.getElementById("usrFbr").value.trim();
       const actorId = document.getElementById("usrActorId").value.trim() || "researcher.felix";
       const choice = document.getElementById("usrMethodSelect").value;
@@ -672,7 +777,10 @@ _HTML_PAGE = """<!DOCTYPE html>
         idempotency_key: idemKey,
         metadata: {
           analysis_type: document.getElementById("usrAnalysisType").value.trim() || "Analytical Facility Usage",
-          sample_count: Number(document.getElementById("usrSampleCount").value || 1)
+          sample_count: Number(document.getElementById("usrSampleCount").value || 1),
+          job_title: document.getElementById("usrJobTitle").value.trim() || "Research Specimen Analysis",
+          sample_nature: document.getElementById("usrSampleNature").value.trim() || "Solid",
+          billing_for: document.getElementById("usrBillingFor").value
         }
       };
       if (choice === "UPI_QR") {
@@ -732,9 +840,11 @@ _HTML_PAGE = """<!DOCTYPE html>
         document.getElementById("qrUriText").textContent = upi;
         qrBox.classList.remove("hidden");
         receiptEl.classList.add("hidden");
+        setUserStep(3);
       } else {
         qrBox.classList.add("hidden");
         showUserReceipt(txn, null);
+        setUserStep(txn.status === "SUCCESS" ? 4 : 3);
       }
       await loadUserFbr();
     }
@@ -757,6 +867,7 @@ _HTML_PAGE = """<!DOCTYPE html>
           `Order <code>${settled.gateway_order_id || activeQrTxn.gateway_order_id}</code> updated: <span class="pill ${settled.status}">${settled.status}</span>`;
         showUserReceipt(settled, res.body.latest_istem_callback);
         await loadUserFbr();
+        setUserStep(settled.status === "SUCCESS" ? 4 : 3);
       } else {
         document.getElementById("usrReceipt").classList.remove("hidden");
         document.getElementById("usrReceipt").textContent = JSON.stringify(res, null, 2);
