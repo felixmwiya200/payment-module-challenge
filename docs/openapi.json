@@ -12,7 +12,7 @@
           "UI"
         ],
         "summary": "Payment Console Ui",
-        "description": "Serve the built-in HTML Maker-Checker and payment testing console.",
+        "description": "Serve the built-in HTML I-STEM user payment portal and Maker-Checker console.",
         "operationId": "payment_console_ui_ui_get",
         "responses": {
           "200": {
@@ -46,6 +46,27 @@
                   },
                   "type": "object",
                   "title": "Response Health Health Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health/ready": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Readiness",
+        "operationId": "readiness_health_ready_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessReport"
                 }
               }
             }
@@ -1217,10 +1238,1025 @@
           }
         }
       }
+    },
+    "/api/v1/ledger/trial-balance": {
+      "get": {
+        "tags": [
+          "Ledger"
+        ],
+        "summary": "Get Ledger Trial Balance",
+        "operationId": "get_ledger_trial_balance_api_v1_ledger_trial_balance_get",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": "admin.sandbox",
+              "title": "X-Actor-Id"
+            }
+          },
+          {
+            "name": "x-actor-role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": "ADMIN",
+              "title": "X-Actor-Role"
+            }
+          },
+          {
+            "name": "x-api-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrialBalanceReport"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/resilience/circuits": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "List Circuit Breakers",
+        "operationId": "list_circuit_breakers_api_v1_resilience_circuits_get",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": "admin.sandbox",
+              "title": "X-Actor-Id"
+            }
+          },
+          {
+            "name": "x-actor-role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": "ADMIN",
+              "title": "X-Actor-Role"
+            }
+          },
+          {
+            "name": "x-api-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  },
+                  "title": "Response List Circuit Breakers Api V1 Resilience Circuits Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/outbox/stats": {
+      "get": {
+        "tags": [
+          "Outbox"
+        ],
+        "summary": "Get Outbox Stats",
+        "operationId": "get_outbox_stats_api_v1_outbox_stats_get",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": "admin.sandbox",
+              "title": "X-Actor-Id"
+            }
+          },
+          {
+            "name": "x-actor-role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": "ADMIN",
+              "title": "X-Actor-Role"
+            }
+          },
+          {
+            "name": "x-api-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutboxStats"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/outbox/{outbox_id}/replay": {
+      "post": {
+        "tags": [
+          "Outbox"
+        ],
+        "summary": "Replay Dead Letter Event",
+        "operationId": "replay_dead_letter_event_api_v1_outbox__outbox_id__replay_post",
+        "parameters": [
+          {
+            "name": "outbox_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Outbox Id"
+            }
+          },
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": "admin.sandbox",
+              "title": "X-Actor-Id"
+            }
+          },
+          {
+            "name": "x-actor-role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": "ADMIN",
+              "title": "X-Actor-Role"
+            }
+          },
+          {
+            "name": "x-api-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Replay Dead Letter Event Api V1 Outbox  Outbox Id  Replay Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/receipts/by-fbr/{fbr_number}": {
+      "get": {
+        "tags": [
+          "Receipts & Audit Certificates"
+        ],
+        "summary": "Get Receipt By Fbr Json",
+        "operationId": "get_receipt_by_fbr_json_api_v1_receipts_by_fbr__fbr_number__get",
+        "parameters": [
+          {
+            "name": "fbr_number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Fbr Number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FbrPaymentReceipt"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/receipts/{transaction_id}": {
+      "get": {
+        "tags": [
+          "Receipts & Audit Certificates"
+        ],
+        "summary": "Get Receipt Json",
+        "operationId": "get_receipt_json_api_v1_receipts__transaction_id__get",
+        "parameters": [
+          {
+            "name": "transaction_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Transaction Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FbrPaymentReceipt"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ui/receipts/by-fbr/{fbr_number}": {
+      "get": {
+        "tags": [
+          "Receipts & Audit Certificates"
+        ],
+        "summary": "Get Receipt By Fbr Html",
+        "operationId": "get_receipt_by_fbr_html_ui_receipts_by_fbr__fbr_number__get",
+        "parameters": [
+          {
+            "name": "fbr_number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Fbr Number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ui/receipts/{transaction_id}": {
+      "get": {
+        "tags": [
+          "Receipts & Audit Certificates"
+        ],
+        "summary": "Get Receipt Html",
+        "operationId": "get_receipt_html_ui_receipts__transaction_id__get",
+        "parameters": [
+          {
+            "name": "transaction_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Transaction Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reconciliation/settlement-batch": {
+      "post": {
+        "tags": [
+          "Three-Way Settlement Reconciliation"
+        ],
+        "summary": "Reconcile Settlement Batch",
+        "operationId": "reconcile_settlement_batch_api_v1_reconciliation_settlement_batch_post",
+        "parameters": [
+          {
+            "name": "x-actor-role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": "ADMIN",
+              "title": "X-Actor-Role"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettlementBatchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettlementBatchReport"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reconciliation/settlement-csv": {
+      "post": {
+        "tags": [
+          "Three-Way Settlement Reconciliation"
+        ],
+        "summary": "Reconcile Settlement Csv",
+        "operationId": "reconcile_settlement_csv_api_v1_reconciliation_settlement_csv_post",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "razorpay",
+              "title": "Provider"
+            }
+          },
+          {
+            "name": "x-actor-role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": "ADMIN",
+              "title": "X-Actor-Role"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "text/plain": {
+              "schema": {
+                "type": "string",
+                "title": "Csv Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettlementBatchReport"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ui/events/history": {
+      "get": {
+        "tags": [
+          "Demo Simulator & Live Stream"
+        ],
+        "summary": "Get Event History",
+        "operationId": "get_event_history_api_v1_ui_events_history_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 25,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Event History Api V1 Ui Events History Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ui/events/stream": {
+      "get": {
+        "tags": [
+          "Demo Simulator & Live Stream"
+        ],
+        "summary": "Stream Live Events",
+        "operationId": "stream_live_events_api_v1_ui_events_stream_get",
+        "parameters": [
+          {
+            "name": "max_events",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Max Events"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ui/simulator/seed-demo": {
+      "post": {
+        "tags": [
+          "Demo Simulator & Live Stream"
+        ],
+        "summary": "Seed Demo Fbr And Payment",
+        "operationId": "seed_demo_fbr_and_payment_api_v1_ui_simulator_seed_demo_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Seed Demo Fbr And Payment Api V1 Ui Simulator Seed Demo Post"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ui/simulator/webhook": {
+      "post": {
+        "tags": [
+          "Demo Simulator & Live Stream"
+        ],
+        "summary": "Simulate Gateway Webhook",
+        "operationId": "simulate_gateway_webhook_api_v1_ui_simulator_webhook_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookSimulationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Simulate Gateway Webhook Api V1 Ui Simulator Webhook Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ui/simulator": {
+      "get": {
+        "tags": [
+          "Demo Simulator & Live Stream"
+        ],
+        "summary": "Render Simulator Console",
+        "operationId": "render_simulator_console_ui_simulator_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AccountBalance": {
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/LedgerAccount"
+          },
+          "total_debit": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Total Debit"
+          },
+          "total_credit": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Total Credit"
+          },
+          "net_balance": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Net Balance"
+          }
+        },
+        "type": "object",
+        "required": [
+          "account",
+          "total_debit",
+          "total_credit",
+          "net_balance"
+        ],
+        "title": "AccountBalance"
+      },
+      "AdapterDiagnostic": {
+        "properties": {
+          "adapter_name": {
+            "type": "string",
+            "title": "Adapter Name"
+          },
+          "payment_mode": {
+            "$ref": "#/components/schemas/PaymentMode"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "adapter_name",
+          "payment_mode"
+        ],
+        "title": "AdapterDiagnostic"
+      },
+      "AuditTrailEntry": {
+        "properties": {
+          "from_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Status"
+          },
+          "to_status": {
+            "type": "string",
+            "title": "To Status"
+          },
+          "actor_role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Role"
+          },
+          "actor_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Id"
+          },
+          "correlation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correlation Id"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "to_status"
+        ],
+        "title": "AuditTrailEntry"
+      },
       "CheckerDecisionBody": {
         "properties": {
           "approved": {
@@ -1244,6 +2280,154 @@
           "approved"
         ],
         "title": "CheckerDecisionBody"
+      },
+      "FbrPaymentReceipt": {
+        "properties": {
+          "receipt_number": {
+            "type": "string",
+            "title": "Receipt Number"
+          },
+          "issued_at": {
+            "type": "string",
+            "title": "Issued At"
+          },
+          "transaction_id": {
+            "type": "string",
+            "title": "Transaction Id"
+          },
+          "trans_ref_id": {
+            "type": "string",
+            "title": "Trans Ref Id"
+          },
+          "fbr_number": {
+            "type": "string",
+            "title": "Fbr Number"
+          },
+          "booking_ref": {
+            "type": "string",
+            "title": "Booking Ref"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "payment_mode": {
+            "type": "string",
+            "title": "Payment Mode"
+          },
+          "payment_method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Method"
+          },
+          "adapter_name": {
+            "type": "string",
+            "title": "Adapter Name"
+          },
+          "fund_ref_no": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fund Ref No"
+          },
+          "gateway_order_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gateway Order Id"
+          },
+          "gateway_payment_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gateway Payment Id"
+          },
+          "maker_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maker Id"
+          },
+          "checker_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checker Id"
+          },
+          "tax_breakdown": {
+            "$ref": "#/components/schemas/TaxBreakdown"
+          },
+          "ledger_postings": {
+            "items": {
+              "$ref": "#/components/schemas/ReceiptLedgerLine"
+            },
+            "type": "array",
+            "title": "Ledger Postings"
+          },
+          "correlation_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Correlation Ids"
+          },
+          "audit_trail": {
+            "items": {
+              "$ref": "#/components/schemas/AuditTrailEntry"
+            },
+            "type": "array",
+            "title": "Audit Trail"
+          },
+          "qr_verification": {
+            "$ref": "#/components/schemas/QrVerificationBlock"
+          }
+        },
+        "type": "object",
+        "required": [
+          "receipt_number",
+          "issued_at",
+          "transaction_id",
+          "trans_ref_id",
+          "fbr_number",
+          "booking_ref",
+          "status",
+          "payment_mode",
+          "adapter_name",
+          "tax_breakdown",
+          "qr_verification"
+        ],
+        "title": "FbrPaymentReceipt"
       },
       "HTTPValidationError": {
         "properties": {
@@ -1300,6 +2484,33 @@
         ],
         "title": "InitiatePaymentBody"
       },
+      "LedgerAccount": {
+        "type": "string",
+        "enum": [
+          "RESEARCHER_RECEIVABLE",
+          "GATEWAY_CLEARING",
+          "OFFLINE_BANK_CLEARING",
+          "GRANT_ESCROW",
+          "ISTEM_FACILITY_REVENUE",
+          "CGST_PAYABLE",
+          "SGST_PAYABLE",
+          "IGST_PAYABLE",
+          "TDS_RECEIVABLE",
+          "REFUND_CLEARING"
+        ],
+        "title": "LedgerAccount"
+      },
+      "MatchClassification": {
+        "type": "string",
+        "enum": [
+          "MATCHED",
+          "FEE_VARIANCE",
+          "AMOUNT_DRIFT",
+          "NOT_SETTLED_IN_LEDGER",
+          "UNMATCHED_SETTLEMENT"
+        ],
+        "title": "MatchClassification"
+      },
       "OfflinePaymentMethod": {
         "type": "string",
         "enum": [
@@ -1310,6 +2521,27 @@
         ],
         "title": "OfflinePaymentMethod"
       },
+      "OutboxStats": {
+        "properties": {
+          "pending": {
+            "type": "integer",
+            "title": "Pending",
+            "default": 0
+          },
+          "delivered": {
+            "type": "integer",
+            "title": "Delivered",
+            "default": 0
+          },
+          "dead_letter": {
+            "type": "integer",
+            "title": "Dead Letter",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "title": "OutboxStats"
+      },
       "PaymentMode": {
         "type": "string",
         "enum": [
@@ -1318,6 +2550,93 @@
           "ZERO_PAYMENT"
         ],
         "title": "PaymentMode"
+      },
+      "QrVerificationBlock": {
+        "properties": {
+          "verification_code": {
+            "type": "string",
+            "title": "Verification Code"
+          },
+          "verification_digest": {
+            "type": "string",
+            "title": "Verification Digest"
+          },
+          "verification_payload": {
+            "type": "string",
+            "title": "Verification Payload"
+          },
+          "qr_svg": {
+            "type": "string",
+            "title": "Qr Svg"
+          }
+        },
+        "type": "object",
+        "required": [
+          "verification_code",
+          "verification_digest",
+          "verification_payload",
+          "qr_svg"
+        ],
+        "title": "QrVerificationBlock"
+      },
+      "ReadinessReport": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "spec_version": {
+            "type": "string",
+            "title": "Spec Version",
+            "default": "1.0"
+          },
+          "database_connected": {
+            "type": "boolean",
+            "title": "Database Connected"
+          },
+          "adapters": {
+            "items": {
+              "$ref": "#/components/schemas/AdapterDiagnostic"
+            },
+            "type": "array",
+            "title": "Adapters"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "database_connected"
+        ],
+        "title": "ReadinessReport"
+      },
+      "ReceiptLedgerLine": {
+        "properties": {
+          "account": {
+            "type": "string",
+            "title": "Account"
+          },
+          "side": {
+            "type": "string",
+            "title": "Side"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Amount"
+          },
+          "narration": {
+            "type": "string",
+            "title": "Narration"
+          }
+        },
+        "type": "object",
+        "required": [
+          "account",
+          "side",
+          "amount",
+          "narration"
+        ],
+        "title": "ReceiptLedgerLine"
       },
       "RefundBody": {
         "properties": {
@@ -1331,6 +2650,420 @@
           "reason"
         ],
         "title": "RefundBody"
+      },
+      "SettlementBatchReport": {
+        "properties": {
+          "batch_id": {
+            "type": "string",
+            "title": "Batch Id"
+          },
+          "reconciled_at": {
+            "type": "string",
+            "title": "Reconciled At"
+          },
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "total_lines": {
+            "type": "integer",
+            "title": "Total Lines"
+          },
+          "matched_count": {
+            "type": "integer",
+            "title": "Matched Count"
+          },
+          "variance_count": {
+            "type": "integer",
+            "title": "Variance Count"
+          },
+          "unmatched_count": {
+            "type": "integer",
+            "title": "Unmatched Count"
+          },
+          "total_gross_settled": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Total Gross Settled"
+          },
+          "total_mdr_fees": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Total Mdr Fees"
+          },
+          "total_gst_itc": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Total Gst Itc"
+          },
+          "total_net_bank_credit": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Total Net Bank Credit"
+          },
+          "utr_summary": {
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+            },
+            "type": "object",
+            "title": "Utr Summary"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/SettlementLineResult"
+            },
+            "type": "array",
+            "title": "Results"
+          }
+        },
+        "type": "object",
+        "required": [
+          "batch_id",
+          "reconciled_at",
+          "provider",
+          "total_lines",
+          "matched_count",
+          "variance_count",
+          "unmatched_count",
+          "total_gross_settled",
+          "total_mdr_fees",
+          "total_gst_itc",
+          "total_net_bank_credit",
+          "utr_summary",
+          "results"
+        ],
+        "title": "SettlementBatchReport"
+      },
+      "SettlementBatchRequest": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Provider",
+            "default": "razorpay"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/SettlementLineInput"
+            },
+            "type": "array",
+            "title": "Lines"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lines"
+        ],
+        "title": "SettlementBatchRequest"
+      },
+      "SettlementLineInput": {
+        "properties": {
+          "settlement_id": {
+            "type": "string",
+            "title": "Settlement Id"
+          },
+          "provider": {
+            "type": "string",
+            "title": "Provider",
+            "default": "razorpay"
+          },
+          "gateway_payment_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gateway Payment Id"
+          },
+          "gateway_order_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gateway Order Id"
+          },
+          "fbr_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fbr Number"
+          },
+          "utr": {
+            "type": "string",
+            "title": "Utr"
+          },
+          "gross_amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              }
+            ],
+            "title": "Gross Amount"
+          },
+          "gateway_fee": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              }
+            ],
+            "title": "Gateway Fee",
+            "default": "0.00"
+          },
+          "gst_on_fee": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              }
+            ],
+            "title": "Gst On Fee",
+            "default": "0.00"
+          },
+          "net_settled": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              }
+            ],
+            "title": "Net Settled"
+          }
+        },
+        "type": "object",
+        "required": [
+          "settlement_id",
+          "utr",
+          "gross_amount",
+          "net_settled"
+        ],
+        "title": "SettlementLineInput"
+      },
+      "SettlementLineResult": {
+        "properties": {
+          "settlement_id": {
+            "type": "string",
+            "title": "Settlement Id"
+          },
+          "utr": {
+            "type": "string",
+            "title": "Utr"
+          },
+          "classification": {
+            "$ref": "#/components/schemas/MatchClassification"
+          },
+          "transaction_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transaction Id"
+          },
+          "fbr_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fbr Number"
+          },
+          "expected_gross": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Expected Gross",
+            "default": "0.00"
+          },
+          "reported_gross": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Reported Gross"
+          },
+          "gross_drift": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Gross Drift",
+            "default": "0.00"
+          },
+          "gateway_fee": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Gateway Fee",
+            "default": "0.00"
+          },
+          "gst_on_fee": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Gst On Fee",
+            "default": "0.00"
+          },
+          "net_settled": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Net Settled",
+            "default": "0.00"
+          },
+          "mdr_journal_lines": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Mdr Journal Lines"
+          }
+        },
+        "type": "object",
+        "required": [
+          "settlement_id",
+          "utr",
+          "classification",
+          "reported_gross"
+        ],
+        "title": "SettlementLineResult"
+      },
+      "TaxBreakdown": {
+        "properties": {
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "default": "INR"
+          },
+          "base_amount": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Base Amount"
+          },
+          "gst_type": {
+            "type": "string",
+            "title": "Gst Type"
+          },
+          "cgst_amount": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cgst Amount"
+          },
+          "sgst_amount": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Sgst Amount"
+          },
+          "igst_amount": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Igst Amount"
+          },
+          "total_gst_amount": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Total Gst Amount"
+          },
+          "tds_amount": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Tds Amount"
+          },
+          "total_payable": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Total Payable"
+          },
+          "amount_paid": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Amount Paid"
+          }
+        },
+        "type": "object",
+        "required": [
+          "base_amount",
+          "gst_type",
+          "cgst_amount",
+          "sgst_amount",
+          "igst_amount",
+          "total_gst_amount",
+          "tds_amount",
+          "total_payable",
+          "amount_paid"
+        ],
+        "title": "TaxBreakdown"
+      },
+      "TrialBalanceReport": {
+        "properties": {
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "default": "INR"
+          },
+          "total_debits": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Total Debits"
+          },
+          "total_credits": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Total Credits"
+          },
+          "is_balanced": {
+            "type": "boolean",
+            "title": "Is Balanced"
+          },
+          "tax_summary": {
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+            },
+            "type": "object",
+            "title": "Tax Summary"
+          },
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/AccountBalance"
+            },
+            "type": "array",
+            "title": "Accounts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total_debits",
+          "total_credits",
+          "is_balanced",
+          "tax_summary",
+          "accounts"
+        ],
+        "title": "TrialBalanceReport"
       },
       "ValidationError": {
         "properties": {
@@ -1371,6 +3104,54 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "WebhookSimulationRequest": {
+        "properties": {
+          "adapter_name": {
+            "type": "string",
+            "title": "Adapter Name",
+            "default": "online_gateway"
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "generic",
+              "razorpay",
+              "cashfree",
+              "phonepe"
+            ],
+            "title": "Provider",
+            "default": "generic"
+          },
+          "scenario": {
+            "type": "string",
+            "enum": [
+              "VALID_CAPTURED",
+              "PAYMENT_FAILED",
+              "TAMPERED_HMAC",
+              "REPLAY_ATTACK"
+            ],
+            "title": "Scenario",
+            "default": "VALID_CAPTURED"
+          },
+          "gateway_order_id": {
+            "type": "string",
+            "title": "Gateway Order Id",
+            "default": "order_demo_2026_01"
+          },
+          "gateway_payment_id": {
+            "type": "string",
+            "title": "Gateway Payment Id",
+            "default": "pay_demo_2026_99"
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount",
+            "default": "11800.00"
+          }
+        },
+        "type": "object",
+        "title": "WebhookSimulationRequest"
       }
     }
   }

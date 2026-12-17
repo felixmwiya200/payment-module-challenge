@@ -6,15 +6,21 @@
 flowchart LR
     ISTEM[I-STEM Sandbox API v1.0] <-->|Token JWT + JSON / Form POST| CLIENT[IStemSandboxClient]
     CLIENT <--> ORCH[PaymentOrchestrator]
-    API[FastAPI REST Layer] --> SEC[RBAC + ReplayGuard + HMAC]
+    API[FastAPI REST + UI + SSE] --> SEC[RBAC + ReplayGuard + HMAC + Guards]
     SEC --> ORCH
     ORCH --> SM[Finite State Machine]
-    ORCH --> REG[Adapter Registry]
+    ORCH --> REPO[TransactionRepository]
+    ORCH --> LEDGER[FinancialLedgerService]
+    ORCH --> OUTBOX[TransactionalOutboxService]
+    ORCH --> CB[CircuitBreakerRegistry]
+    ORCH --> REG[AdapterRegistry]
     REG --> GW[OnlineGatewayAdapter]
     REG --> OFF[OfflineBankAdapter]
     REG --> GRT[GrantLedgerAdapter]
-    ORCH <--> DB[(PostgreSQL 16)]
-    REC[ReconciliationWorker] <--> DB
+    REPO <--> DB[(PostgreSQL 16)]
+    LEDGER <--> DB
+    OUTBOX <--> DB
+    REC[ReconciliationWorker + SettlementEngine] <--> DB
     REC --> ORCH
 ```
 
@@ -37,22 +43,24 @@ sequenceDiagram
     Inst->>API: POST /api/v1/payments/initiate
     API->>Orch: Check idempotency_key & create INITIATED txn
     Orch->>Adp: initiate_payment()
-    Adp-->>Orch: PENDING_GATEWAY or PENDING_VERIFICATION
+    Adp-->>Orch: PENDING_GATEWAY (with UPI QR intent) or PENDING_VERIFICATION
     Orch->>ISTEM: POST /auth/token -> POST /api/payments/save-payment-details
     Orch->>ISTEM: POST /api/payments/callback (form-urlencoded, stat_pmt=PENDING_VERIFICATION)
     alt Online Gateway Webhook
-        Adp->>API: POST /api/v1/webhooks/online_gateway (HMAC + Timestamp)
+        Adp->>API: POST /api/v1/webhooks/online_gateway (Single-Pass HMAC + Timestamp)
         API->>Orch: Verify signature & transition to SUCCESS
     else Offline Bank / Grant Ledger
         Chk->>API: POST /api/v1/offline/{id}/verify (checker_id != maker_id)
-        API->>Orch: Approve & transition to SUCCESS
+        API->>Orch: Approve (SUCCESS) or Reject (FAILED + credit grant_ledgers)
     end
-    Orch->>DB: Update transactions & append audit_logs
+    Orch->>DB: Update transactions, write ledger_entries, queue outbox_events, append audit_logs
     Orch->>ISTEM: POST /api/payments/callback (form-urlencoded, stat_pmt=SUCCESS)
 ```
 
-## 3. State Machine & Database Controls
+## 3. Core Architectural Guarantees
 
-* **Maker-Checker Gate:** `OFFLINE` transactions cannot enter `SUCCESS` unless `current == PENDING_VERIFICATION` and `checker_verified=True` with `checker_id != maker_id`.
-* **Exact Arithmetic:** All currency columns use `NUMERIC(12, 2)` in PostgreSQL and `Decimal` in Python.
-* **Immutable Audit:** Every state transition writes an append-only row to `audit_logs`.
+* **Maker-Checker Gate:** `OFFLINE` transactions cannot enter `SUCCESS` unless `current == PENDING_VERIFICATION` and `checker_verified=True` with `checker_id != maker_id`. Rejecting a `grant_ledger` transaction restores `grant_ledgers.available_balance` inside the same database transaction.
+* **Exact Arithmetic & Double-Entry Accounting:** All currency columns use `NUMERIC(12, 2)` in PostgreSQL and `Decimal` in Python. `FinancialLedgerService` posts balanced debit/credit rows splitting CGST/SGST/IGST and TDS, verifiable via `/api/v1/ledger/trial-balance`.
+* **Transactional Outbox & Circuit Breakers:** `TransactionalOutboxService` uses `FOR UPDATE SKIP LOCKED` batching with retry backoff and dead-letter replay, while `CircuitBreakerRegistry` isolates failing outbound dependencies.
+* **Three-Way Settlement & Printable Receipts:** `SettlementEngine` matches bank UTRs and gateway CSV/batches with MDR and GST ITC postings, and `ReceiptService` renders printable GST/TDS receipts with correlation IDs and QR verification.
+* **Immutable Audit:** Every state transition writes an append-only row to `audit_logs` tagged with `X-Correlation-ID`.

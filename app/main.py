@@ -181,7 +181,6 @@ async def readiness(request: Request) -> JSONResponse:
     body = payload.model_dump(mode="json")
     body["circuits"] = circuits.diagnostics()
     return JSONResponse(status_code=200 if db_ok else 503, content=body)
-    return JSONResponse(status_code=200 if db_ok else 503, content=report.model_dump(mode="json"))
 
 
 @app.post("/api/v1/fbr/ingest", tags=["FBR"])

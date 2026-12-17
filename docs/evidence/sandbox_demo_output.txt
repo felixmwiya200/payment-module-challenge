@@ -1,5 +1,5 @@
 ﻿1. FBR ingest: 200 {'status': 'INGESTED', 'fbr_number': '9999000123', 'total_payable': '1180.00'}
-2. Gateway initiated: 200 PENDING_GATEWAY ORD-AB3FA7E8A378
+2. Gateway initiated: 200 PENDING_GATEWAY ORD-9254593602C6
 3. Gateway webhook settled: 200 SUCCESS
 4. Grant initiated: 200 PENDING_VERIFICATION balance= 3820.00
 5. Grant rejected & refunded: 200 FAILED balance= 5000.00

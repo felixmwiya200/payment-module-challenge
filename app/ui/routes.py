@@ -206,9 +206,10 @@ _HTML_PAGE = """<!DOCTYPE html>
       <button type="button" id="tabAdminBtn" class="tab-btn" onclick="switchMode('admin')">Maker-Checker &amp; Admin Console</button>
     </div>
     <div class="nav-links">
+      <a href="/ui/simulator" target="_blank">Webhook Simulator</a>
       <a href="/docs" target="_blank">Swagger UI (/docs)</a>
       <a href="/redoc" target="_blank">ReDoc (/redoc)</a>
-      <a href="/health" target="_blank">Health</a>
+      <a href="/health/ready" target="_blank">Readiness</a>
     </div>
   </div>
 
@@ -432,6 +433,7 @@ _HTML_PAGE = """<!DOCTYPE html>
         </div>
         <div style="display:flex;align-items:flex-end;gap:8px;">
           <button type="button" onclick="lookupAudit()">Inspect Audit Trail</button>
+          <button type="button" class="secondary" onclick="openReceipt()">Open Receipt</button>
           <button type="button" class="reject" onclick="refundTxn()">Refund (ADMIN)</button>
         </div>
       </div>
@@ -651,6 +653,9 @@ _HTML_PAGE = """<!DOCTYPE html>
           <div><strong>Attempts:</strong> ${txn.istem_sync_attempts}</div>
         </div>
         ${cb ? `<div class="muted" style="margin-top:8px;">I-STEM Callback: <code>stat_pmt=${cb.stat_pmt}</code> | <code>booking_ref=${cb.booking_ref}</code> | <code>callback_time=${cb.callback_time}</code></div>` : ""}
+        <div class="actions">
+          <a href="/ui/receipts/${txn.transaction_id}" target="_blank" style="text-decoration:none;"><button type="button" class="secondary">Open Printable FBR Receipt</button></a>
+        </div>
       `;
     }
 
@@ -814,6 +819,12 @@ _HTML_PAGE = """<!DOCTYPE html>
         body: JSON.stringify({ reason: "Refund triggered from localhost UI" })
       });
       document.getElementById("auditOut").textContent = JSON.stringify(res, null, 2);
+    }
+
+    function openReceipt() {
+      const id = document.getElementById("lookupTxnId").value.trim();
+      if (!id) return;
+      window.open(`/ui/receipts/${encodeURIComponent(id)}`, "_blank");
     }
 
     loadSampleFbr();

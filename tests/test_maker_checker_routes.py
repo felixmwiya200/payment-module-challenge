@@ -41,6 +41,8 @@ class _InMemoryStore:
         self.transactions: dict[uuid.UUID, dict[str, Any]] = {}
         self.audit_logs: list[dict[str, Any]] = []
         self.processed_events: dict[str, dict[str, Any]] = {}
+        self.ledger_entries: list[dict[str, Any]] = []
+        self.outbox_events: list[dict[str, Any]] = []
 
 
 class _FakeConn:
@@ -52,6 +54,8 @@ class _FakeConn:
 
     async def fetchval(self, query: str, *args: Any) -> Any:
         q = " ".join(query.split())
+        if q == "SELECT 1":
+            return 1
         if q.startswith("SELECT 1 FROM transactions WHERE transaction_id = $1"):
             return 1 if args[0] in self.store.transactions else None
         if q.startswith("INSERT INTO processed_events"):
@@ -85,6 +89,10 @@ class _FakeConn:
         if "FROM transactions WHERE transaction_id = $1" in q:
             row = self.store.transactions.get(args[0])
             return deepcopy(row) if row else None
+        if "FROM transactions WHERE fbr_number = $1 ORDER BY created_at DESC LIMIT 1" in q:
+            rows = [r for r in self.store.transactions.values() if r["fbr_number"] == args[0]]
+            rows.sort(key=lambda r: r["created_at"], reverse=True)
+            return deepcopy(rows[0]) if rows else None
         if "FROM transactions WHERE trans_ref_id = $1 OR gateway_order_id = $2" in q:
             for row in self.store.transactions.values():
                 if row["trans_ref_id"] == args[0] or (
@@ -133,7 +141,27 @@ class _FakeConn:
         if "FROM audit_logs WHERE transaction_id = $1" in q:
             rows = [r for r in self.store.audit_logs if r["transaction_id"] == args[0]]
             rows.sort(key=lambda r: r["created_at"])
-            return [deepcopy(r) for r in rows]
+            out: list[dict[str, Any]] = []
+            for r in rows:
+                item = deepcopy(r)
+                item.setdefault("from_status", item.get("previous_status"))
+                item.setdefault("to_status", item.get("new_status"))
+                item.setdefault("details", item.get("metadata", {}))
+                out.append(item)
+            return out
+        if "FROM ledger_entries WHERE transaction_id = $1" in q:
+            return [deepcopy(e) for e in self.store.ledger_entries if e["transaction_id"] == args[0]]
+        if "FROM ledger_entries GROUP BY account, side" in q:
+            totals: dict[tuple[str, str], Decimal] = {}
+            for e in self.store.ledger_entries:
+                key = (e["account"], e["side"])
+                totals[key] = totals.get(key, Decimal("0.00")) + Decimal(str(e["amount"]))
+            return [{"account": a, "side": s, "total_amount": v} for (a, s), v in sorted(totals.items())]
+        if "FROM outbox_events GROUP BY status" in q:
+            counts: dict[str, int] = {}
+            for ev in self.store.outbox_events:
+                counts[ev["status"]] = counts.get(ev["status"], 0) + 1
+            return [{"status": k, "cnt": v} for k, v in counts.items()]
         raise NotImplementedError(f"Unsupported fetch query: {q}")
 
     async def execute(self, query: str, *args: Any) -> None:

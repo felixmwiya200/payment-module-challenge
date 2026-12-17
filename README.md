@@ -4,11 +4,12 @@ Decoupled, adapter-driven payment middleware connecting institutional payment wo
 
 ## Core Capabilities
 
-* **Multi-Mode Payment Engine:** Supports `GATEWAY` (configurable HTTP gateway APIs plus HMAC webhooks), `OFFLINE` (`NEFT_RTGS`, `DEMAND_DRAFT`, `PURCHASE_ORDER`, and `CREDIT_NOTE`), institutional project grant ledgers (mapped to `OFFLINE / CREDIT_NOTE` with atomic balance debit and rejection credit reversal), and `ZERO_PAYMENT` bookings.
+* **Multi-Mode Payment Engine:** Supports `GATEWAY` (configurable HTTP gateway APIs, UPI QR intents, and multi-provider webhooks for `generic`, `razorpay`, `phonepe`, `cashfree`, `payu`, `paytm`, `billdesk`, and `ccavenue`), `OFFLINE` (`NEFT_RTGS`, `DEMAND_DRAFT`, `PURCHASE_ORDER`, and `CREDIT_NOTE`), institutional project grant ledgers (mapped to `OFFLINE / CREDIT_NOTE` with atomic balance debit and rejection credit reversal), and `ZERO_PAYMENT` bookings.
 * **I-STEM v1.0 Protocol Compliance:** Authenticates via `POST /auth/token` with `Token: <jwt>` header (auto-refresh on 401), fetches and validates FBR records, registers initiations at `POST /api/payments/save-payment-details`, and sends `application/x-www-form-urlencoded` status callbacks to `POST /api/payments/callback`.
-* **Maker-Checker Controls:** Enforces dual-custody approval (`checker_id != maker_id`) in both Python state transitions and PostgreSQL constraints before offline or grant payments reach `SUCCESS`.
-* **Query, Audit, & Reconciliation:** Exposes `GET` lookup endpoints for FBR status, transactions, append-only `audit_logs`, and reconciliation exceptions, alongside manual and periodic background reconciliation capped by `MAX_ISTEM_SYNC_ATTEMPTS`.
-* **Financial & Security Controls:** Uses `Decimal` / `NUMERIC(12, 2)`, idempotency keys, HMAC-SHA256 webhook verification, timestamp replay-window guards, and configurable caller authentication (`headers`, `api_key`, or `hmac_token`).
+* **Maker-Checker & Accounting Controls:** Enforces dual-custody approval (`checker_id != maker_id`) in Python and PostgreSQL constraints, records double-entry GST (CGST/SGST/IGST) and TDS journal lines (`ledger_entries` + `/api/v1/ledger/trial-balance`), and prints QR-verifiable HTML/JSON FBR receipts (`/ui/receipts/{transaction_id}`).
+* **Transactional Outbox, Resilience, & Three-Way Settlement:** Queues reliable `SKIP LOCKED` outbox events with dead-letter replay (`/api/v1/outbox/stats`, `/api/v1/outbox/{outbox_id}/replay`), protects outbound calls with circuit breakers (`/api/v1/resilience/circuits`), correlates requests with `X-Correlation-ID`, and reconciles bank UTRs and gateway settlement CSV/batches with MDR and GST ITC postings.
+* **Interactive User Mode UI & Simulator:** Includes a built-in **User Mode** UPI QR checkout and Maker-Checker console (`/ui`), plus an interactive webhook simulator and SSE event stream (`/ui/simulator`).
+* **Security & Financial Precision:** Uses `Decimal` / `NUMERIC(12, 2)`, idempotency keys, single-pass webhook signature checks, timestamp replay-window guards, sandbox live-key guards, SSRF URL validation, and configurable caller authentication (`headers`, `api_key`, or `hmac_token`).
 
 ## Quick Start
 
@@ -27,7 +28,7 @@ python scripts/sandbox_demo.py --serve  # interactive UI at http://127.0.0.1:800
 ```bash
 cp .env.example .env
 docker compose up --build -d
-curl http://localhost:8000/health
+curl http://localhost:8000/health/ready
 ```
 
 ## Environment Variables
@@ -42,7 +43,7 @@ All runtime settings are loaded from environment variables or `.env` (see `.env.
 | `ISTEM_API_USERNAME` | `sandbox_user` | I-STEM API username for `POST /auth/token`. |
 | `ISTEM_API_PASSWORD` | `sandbox_pass` | I-STEM API password for `POST /auth/token`. |
 | `ISTEM_DRY_RUN` | `true` | When `true`, skips live outbound I-STEM HTTP calls and marks sync state locally. |
-| `GATEWAY_WEBHOOK_SECRET` | `sandbox_hmac_secret_key` | Shared secret used to verify `X-Signature` HMAC-SHA256 gateway webhooks. |
+| `GATEWAY_WEBHOOK_SECRET` | `sandbox_hmac_secret_key` | Shared secret used to verify inbound gateway webhook signatures. |
 | `GATEWAY_API_BASE_URL` | `""` | Optional external gateway HTTP API base URL; empty uses built-in sandbox mode. |
 | `GATEWAY_API_KEY` | `""` | Optional gateway API key for Bearer or Basic authentication. |
 | `GATEWAY_API_SECRET` | `""` | Optional gateway API secret paired with `GATEWAY_API_KEY`. |
@@ -68,15 +69,16 @@ All runtime settings are loaded from environment variables or `.env` (see `.env.
 pytest -v --cov=app --cov-report=term-missing
 ```
 
-GitHub Actions (`.github/workflows/ci.yml`) provisions `postgres:16`, initializes `istem_payments_test` from `db/schema.sql`, sets `TEST_DATABASE_URL`, and runs the full test set on `feat/team-payment-module`.
+GitHub Actions (`.github/workflows/ci.yml`) provisions PostgreSQL 16, initializes `istem_payments_test` from `db/schema.sql`, sets `TEST_DATABASE_URL`, and runs the full `90`-test set on `feat/team-payment-module`.
 
 ## Documentation
 
 * [System Architecture](docs/architecture.md)
-* [API Documentation](docs/api_documentation.md)
+* [API Documentation](docs/api_documentation.md) ([OpenAPI JSON](docs/openapi.json))
 * [Installation Guide](docs/installation_guide.md)
 * [Institutional SOP](docs/institutional_sop.md)
 * [Sandbox Demo Walkthrough](docs/demo_walkthrough.md)
+* [Captured Test & Demo Evidence](docs/evidence/pytest_output.txt)
 
 ## License
 

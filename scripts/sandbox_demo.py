@@ -21,8 +21,12 @@ if str(ROOT) not in sys.path:
 from app.adapters.grant_ledger import GrantLedgerAdapter
 from app.adapters.offline_bank import OfflineBankAdapter
 from app.adapters.online_gateway import OnlineGatewayAdapter
+from app.adapters.registry import AdapterRegistry
 from app.config import Settings
 from app.core.orchestrator import PaymentOrchestrator
+from app.core.resilience import CircuitBreakerRegistry
+from app.db.ledger import FinancialLedgerService
+from app.db.outbox import TransactionalOutboxService
 from app.istem_client.client import IStemSandboxClient
 from app.main import app
 from app.reconciliation.worker import ReconciliationWorker
@@ -103,6 +107,10 @@ def wire_in_memory_sandbox() -> tuple[_FakePool, list[dict[str, str]], str]:
         dry_run=False,
     )
     app.state.db_pool = pool
+    app.state.adapter_registry = AdapterRegistry(adapters)
+    app.state.ledger = FinancialLedgerService()
+    app.state.outbox = TransactionalOutboxService()
+    app.state.circuits = CircuitBreakerRegistry()
     app.state.orchestrator = orchestrator
     app.state.replay_guard = ReplayGuard(db_pool=pool, max_skew_seconds=300)  # type: ignore[arg-type]
     app.state.reconciler = ReconciliationWorker(db_pool=pool, orchestrator=orchestrator)  # type: ignore[arg-type]
