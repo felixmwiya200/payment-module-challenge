@@ -1,8 +1,8 @@
 import csv
-from datetime import datetime, timezone
-from decimal import Decimal, ROUND_HALF_UP
-from enum import Enum
 import io
+from datetime import UTC, datetime
+from decimal import ROUND_HALF_UP, Decimal
+from enum import Enum
 from typing import Any
 from uuid import uuid4
 
@@ -14,7 +14,7 @@ settlement_router = APIRouter(tags=["Three-Way Settlement Reconciliation"])
 _CENT = Decimal("0.01")
 
 
-def _q2(val: Decimal | int | float | str | None) -> Decimal:
+def _q2(val: Decimal | float | str | None) -> Decimal:
     if val is None or str(val).strip() == "":
         return Decimal("0.00")
     return Decimal(str(val)).quantize(_CENT, rounding=ROUND_HALF_UP)
@@ -130,7 +130,7 @@ class ThreeWaySettlementEngine:
     ) -> dict[str, Any] | None:
         if line.gateway_payment_id:
             row = await conn.fetchrow(
-                "SELECT * FROM transactions WHERE gateway_payment_id = $1 LIMIT 1",
+                "SELECT * FROM transactions WHERE fund_ref_no = $1 LIMIT 1",
                 line.gateway_payment_id,
             )
             if row:
@@ -230,7 +230,7 @@ class ThreeWaySettlementEngine:
 
         return SettlementBatchReport(
             batch_id=f"RECON-{uuid4().hex[:10].upper()}",
-            reconciled_at=datetime.now(timezone.utc).isoformat(),
+            reconciled_at=datetime.now(UTC).isoformat(),
             provider=provider,
             total_lines=len(lines),
             matched_count=matched,

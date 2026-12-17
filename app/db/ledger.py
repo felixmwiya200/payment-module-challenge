@@ -1,9 +1,10 @@
-from datetime import datetime, timezone
-from decimal import Decimal, ROUND_HALF_UP
-from enum import Enum
 import json
+from datetime import UTC, datetime
+from decimal import ROUND_HALF_UP, Decimal
+from enum import Enum
 from typing import Any
 from uuid import UUID, uuid4
+
 import asyncpg
 from pydantic import BaseModel, Field
 
@@ -13,7 +14,7 @@ from app.core.state_machine import TransactionStatus
 _CENT = Decimal("0.01")
 
 
-def _q2(val: Decimal | int | float | str) -> Decimal:
+def _q2(val: Decimal | float | str) -> Decimal:
     return Decimal(str(val)).quantize(_CENT, rounding=ROUND_HALF_UP)
 
 
@@ -67,7 +68,7 @@ class JournalEntry(BaseModel):
     currency: str = "INR"
     postings: list[LedgerPosting]
     metadata: dict[str, Any] = Field(default_factory=dict)
-    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
     def validate_balanced(self) -> None:
         total_debit = sum((p.amount for p in self.postings if p.side == EntrySide.DEBIT), Decimal("0.00"))
@@ -146,7 +147,7 @@ def build_settlement_journal(
             if "IGST" in gst_type:
                 tax_legs.append((LedgerAccount.IGST_PAYABLE, gst_total))
             else:
-                cgst = _q2(gst_total / Decimal("2"))
+                cgst = _q2(gst_total / Decimal(2))
                 sgst = _q2(gst_total - cgst)
                 tax_legs.append((LedgerAccount.CGST_PAYABLE, cgst))
                 tax_legs.append((LedgerAccount.SGST_PAYABLE, sgst))
@@ -241,14 +242,39 @@ class FinancialLedgerService:
         if new_status not in {TransactionStatus.SUCCESS, TransactionStatus.REVERSED}:
             return None
 
+        is_reversal = new_status == TransactionStatus.REVERSED
+        txn_uuid = UUID(str(txn_row["transaction_id"]))
+        fetchrow = getattr(conn, "fetchrow", None)
+        if callable(fetchrow):
+            existing = await fetchrow(
+                """
+                SELECT 1 FROM ledger_entries
+                WHERE transaction_id = $1
+                  AND COALESCE(metadata->>'reversal', 'false') = $2
+                LIMIT 1
+                """,
+                txn_uuid,
+                "true" if is_reversal else "false",
+            )
+            if existing:
+                return None
+
         entry = build_settlement_journal(
-            transaction_id=UUID(str(txn_row["transaction_id"])),
+            transaction_id=txn_uuid,
             fbr_number=str(txn_row["fbr_number"]),
             adapter_name=str(txn_row.get("adapter_name") or "unknown"),
             payment_mode=str(txn_row.get("payment_mode") or ""),
             amount_paid=Decimal(str(txn_row.get("amount_paid") or "0.00")),
             fbr_record=fbr_row,
-            reversal=(new_status == TransactionStatus.REVERSED),
+            reversal=is_reversal,
+        )
+        row_metadata = json.dumps(
+            {
+                **entry.metadata,
+                "journal_id": str(entry.entry_id),
+                "reversal": is_reversal,
+            },
+            default=str,
         )
         for p in entry.postings:
             await conn.execute(
@@ -257,14 +283,14 @@ class FinancialLedgerService:
                     entry_id, transaction_id, fbr_number, account, side, amount, narration, metadata
                 ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb)
                 """,
-                entry.entry_id,
+                uuid4(),
                 entry.transaction_id,
                 entry.fbr_number,
                 p.account.value,
                 p.side.value,
                 p.amount,
                 p.narration,
-                json.dumps(entry.metadata, default=str),
+                row_metadata,
             )
         return entry
 

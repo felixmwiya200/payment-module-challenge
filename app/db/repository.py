@@ -1,7 +1,8 @@
-from decimal import Decimal
 import json
+from decimal import Decimal
 from typing import Any
 from uuid import UUID
+
 import asyncpg
 
 from app.core.exceptions import get_correlation_id
@@ -359,3 +360,30 @@ class TransactionRepository:
             max_attempts,
         )
         return [dict(r) for r in rows]
+
+    async def mark_outbox_pending_delivered(
+        self, conn: asyncpg.Connection, transaction_id: UUID
+    ) -> None:
+        await conn.execute(
+            """
+            UPDATE outbox_events
+            SET status = 'DELIVERED', delivered_at = NOW(), last_error = NULL
+            WHERE transaction_id = $1 AND status = 'PENDING'
+            """,
+            transaction_id,
+        )
+
+    async def get_pending_outbox_for_transaction(
+        self, conn: asyncpg.Connection, transaction_id: UUID
+    ) -> dict[str, Any] | None:
+        row = await conn.fetchrow(
+            """
+            SELECT outbox_id, attempt_count, max_attempts
+            FROM outbox_events
+            WHERE transaction_id = $1 AND status = 'PENDING'
+            ORDER BY created_at DESC
+            LIMIT 1
+            """,
+            transaction_id,
+        )
+        return dict(row) if row else None

@@ -1,10 +1,10 @@
-from datetime import datetime, timezone
-from decimal import Decimal, ROUND_HALF_UP
 import hashlib
 import hmac
 import html
 import json
 import os
+from datetime import UTC, datetime
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 from uuid import UUID
 
@@ -19,7 +19,7 @@ receipt_router = APIRouter(tags=["Receipts & Audit Certificates"])
 _CENT = Decimal("0.01")
 
 
-def _q2(val: Decimal | int | float | str | None) -> Decimal:
+def _q2(val: Decimal | float | str | None) -> Decimal:
     if val is None:
         return Decimal("0.00")
     return Decimal(str(val)).quantize(_CENT, rounding=ROUND_HALF_UP)
@@ -107,7 +107,7 @@ def _render_qr_svg(payload: str) -> str:
     digest_stream = b""
     counter = 0
     while len(digest_stream) * 8 < size * size:
-        digest_stream += hashlib.sha256(f"{counter}:{payload}".encode("utf-8")).digest()
+        digest_stream += hashlib.sha256(f"{counter}:{payload}".encode()).digest()
         counter += 1
 
     bit_idx = 0
@@ -134,7 +134,7 @@ def _compute_tax_breakdown(txn: dict[str, Any], fbr: dict[str, Any] | None) -> T
     if "IGST" in raw_gst_type:
         cgst, sgst, igst = Decimal("0.00"), Decimal("0.00"), gst_total
     elif gst_total > Decimal("0.00"):
-        cgst = _q2(gst_total / Decimal("2"))
+        cgst = _q2(gst_total / Decimal(2))
         sgst = _q2(gst_total - cgst)
         igst = Decimal("0.00")
     else:
@@ -174,13 +174,26 @@ class ReceiptService:
             l_rows = await conn.fetch("SELECT account, side, amount, narration FROM ledger_entries WHERE transaction_id = $1 ORDER BY created_at ASC, side DESC", txn_uuid)
             for r in l_rows or []:
                 ledger_lines.append(ReceiptLedgerLine(account=str(r["account"]), side=str(r["side"]), amount=_q2(r["amount"]), narration=str(r["narration"])))
-        except Exception:
+        except (asyncpg.PostgresError, NotImplementedError, KeyError, TypeError, ValueError):
             ledger_lines = []
 
         audit_entries: list[AuditTrailEntry] = []
         seen_cids: list[str] = []
         try:
-            a_rows = await conn.fetch("SELECT from_status, to_status, actor_role, actor_id, details, created_at FROM audit_logs WHERE transaction_id = $1 ORDER BY created_at ASC", txn_uuid)
+            a_rows = await conn.fetch(
+                """
+                SELECT previous_status AS from_status,
+                       new_status AS to_status,
+                       actor_role,
+                       actor_id,
+                       metadata AS details,
+                       created_at
+                FROM audit_logs
+                WHERE transaction_id = $1
+                ORDER BY created_at ASC
+                """,
+                txn_uuid,
+            )
             for r in a_rows or []:
                 raw_det = r.get("details")
                 det_dict: dict[str, Any] = json.loads(raw_det) if isinstance(raw_det, str) else (dict(raw_det) if isinstance(raw_det, dict) else {})
@@ -199,7 +212,7 @@ class ReceiptService:
                         created_at=created_val.isoformat() if hasattr(created_val, "isoformat") else (str(created_val) if created_val else None),
                     )
                 )
-        except Exception:
+        except (asyncpg.PostgresError, NotImplementedError, KeyError, TypeError, ValueError):
             audit_entries = []
 
         active_cid = get_correlation_id()
@@ -216,7 +229,7 @@ class ReceiptService:
 
         return FbrPaymentReceipt(
             receipt_number=f"RCPT-{fbr_num}-{txn_uuid.hex[:6].upper()}",
-            issued_at=datetime.now(timezone.utc).isoformat(),
+            issued_at=datetime.now(UTC).isoformat(),
             transaction_id=str(txn_uuid),
             trans_ref_id=trans_ref_id,
             fbr_number=fbr_num,

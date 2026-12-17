@@ -24,6 +24,7 @@ from app.core.state_machine import (
     validate_transition,
 )
 from app.db.ledger import FinancialLedgerService
+from app.db.outbox import TransactionalOutboxService
 from app.db.repository import TransactionRepository
 from app.istem_client.client import IStemSandboxClient
 from app.istem_client.mapper import (
@@ -45,6 +46,8 @@ class PaymentOrchestrator:
         adapters: dict[str, BasePaymentAdapter] | AdapterRegistry,
         dry_run: bool = True,
         repository: TransactionRepository | None = None,
+        ledger: FinancialLedgerService | None = None,
+        outbox: TransactionalOutboxService | None = None,
     ) -> None:
         self.db_pool = db_pool
         self.istem_client = istem_client
@@ -55,7 +58,8 @@ class PaymentOrchestrator:
             self.registry = AdapterRegistry(adapters)
             self.adapters = adapters
         self.dry_run = dry_run
-        self.ledger = FinancialLedgerService()
+        self.ledger = ledger or FinancialLedgerService()
+        self.outbox = outbox or TransactionalOutboxService()
         self.repo = repository or TransactionRepository()
 
         self.circuits = CircuitBreakerRegistry()
@@ -117,24 +121,38 @@ class PaymentOrchestrator:
                     TransactionStatus.INITIATED, TransactionStatus.SUCCESS, PaymentMode.ZERO_PAYMENT
                 )
                 fund_ref = f"ZERO-{trans_ref_id}"
-                await self.repo.create_zero_payment_transaction(
-                    conn,
-                    txn_id=txn_id,
-                    trans_ref_id=trans_ref_id,
+                zero_sync_req = CallbackSyncRequest(
+                    transaction_id=txn_id,
                     fbr_number=fbr_number,
                     booking_ref=booking_ref,
-                    idempotency_key=idempotency_key,
+                    trans_ref_id=trans_ref_id,
+                    amount_paid=Decimal("0.00"),
+                    status=TransactionStatus.SUCCESS,
                     fund_ref_no=fund_ref,
-                    actor_id=actor_id,
+                    updated_by=actor_id,
+                    transaction_date=datetime.now(UTC),
                 )
-                await self._log_audit(
-                    conn, txn_id, fbr_number, TransactionStatus.INITIATED,
-                    TransactionStatus.SUCCESS, "SYSTEM", actor_id, {"mode": "ZERO_PAYMENT"},
-                )
+                async with conn.transaction():
+                    await self.repo.create_zero_payment_transaction(
+                        conn,
+                        txn_id=txn_id,
+                        trans_ref_id=trans_ref_id,
+                        fbr_number=fbr_number,
+                        booking_ref=booking_ref,
+                        idempotency_key=idempotency_key,
+                        fund_ref_no=fund_ref,
+                        actor_id=actor_id,
+                    )
+                    await self._log_audit(
+                        conn, txn_id, fbr_number, TransactionStatus.INITIATED,
+                        TransactionStatus.SUCCESS, "SYSTEM", actor_id, {"mode": "ZERO_PAYMENT"},
+                    )
+                    outbox_id = await self._enqueue_outbox_safely(conn, sync_req=zero_sync_req)
                 await self._register_and_sync_istem(
                     conn, txn_id, fbr_number, booking_ref, trans_ref_id,
                     Decimal("0.00"), PaymentMode.ZERO_PAYMENT, None,
                     TransactionStatus.SUCCESS, fund_ref, actor_id,
+                    outbox_id=outbox_id,
                 )
                 row = await self.repo.get_transaction(conn, txn_id)
                 assert row is not None
@@ -163,6 +181,7 @@ class PaymentOrchestrator:
                 metadata=meta,
             )
 
+            outbox_id: UUID | None = None
             if isinstance(adapter, GrantLedgerAdapter):
                 async with conn.transaction():
                     await self.repo.create_initiated_transaction(
@@ -193,6 +212,30 @@ class PaymentOrchestrator:
                     await self._log_audit(
                         conn, txn_id, fbr_number, TransactionStatus.INITIATED,
                         adapter_res.status, "RESEARCHER", actor_id, {"message": adapter_res.message},
+                    )
+                    init_txn_row = {
+                        "transaction_id": txn_id,
+                        "fbr_number": fbr_number,
+                        "adapter_name": adapter_name,
+                        "payment_mode": payment_mode.value,
+                        "amount_paid": amount_paid,
+                    }
+                    await self._record_ledger_safely(
+                        conn, txn_row=init_txn_row, new_status=adapter_res.status, fbr_row=fbr
+                    )
+                    outbox_id = await self._enqueue_outbox_safely(
+                        conn,
+                        sync_req=CallbackSyncRequest(
+                            transaction_id=txn_id,
+                            fbr_number=fbr_number,
+                            booking_ref=booking_ref,
+                            trans_ref_id=trans_ref_id,
+                            amount_paid=amount_paid,
+                            status=adapter_res.status,
+                            fund_ref_no=adapter_res.fund_ref_no or trans_ref_id,
+                            updated_by=actor_id,
+                            transaction_date=datetime.now(UTC),
+                        ),
                     )
             else:
                 await self.repo.create_initiated_transaction(
@@ -231,10 +274,35 @@ class PaymentOrchestrator:
                         conn, txn_id, fbr_number, TransactionStatus.INITIATED,
                         adapter_res.status, "RESEARCHER", actor_id, {"message": adapter_res.message},
                     )
+                    init_txn_row = {
+                        "transaction_id": txn_id,
+                        "fbr_number": fbr_number,
+                        "adapter_name": adapter_name,
+                        "payment_mode": payment_mode.value,
+                        "amount_paid": amount_paid,
+                    }
+                    await self._record_ledger_safely(
+                        conn, txn_row=init_txn_row, new_status=adapter_res.status, fbr_row=fbr
+                    )
+                    outbox_id = await self._enqueue_outbox_safely(
+                        conn,
+                        sync_req=CallbackSyncRequest(
+                            transaction_id=txn_id,
+                            fbr_number=fbr_number,
+                            booking_ref=booking_ref,
+                            trans_ref_id=trans_ref_id,
+                            amount_paid=amount_paid,
+                            status=adapter_res.status,
+                            fund_ref_no=adapter_res.fund_ref_no or trans_ref_id,
+                            updated_by=actor_id,
+                            transaction_date=datetime.now(UTC),
+                        ),
+                    )
             await self._register_and_sync_istem(
                 conn, txn_id, fbr_number, booking_ref, trans_ref_id,
                 amount_paid, payment_mode, effective_method,
                 adapter_res.status, adapter_res.fund_ref_no or trans_ref_id, actor_id,
+                outbox_id=outbox_id,
             )
             row = await self.repo.get_transaction(conn, txn_id)
             assert row is not None
@@ -273,25 +341,34 @@ class PaymentOrchestrator:
 
             validate_transition(current_status, cb.status, PaymentMode(row["payment_mode"]))
             fund_ref = cb.fund_ref_no or row["fund_ref_no"] or row["trans_ref_id"]
-
-            await self.repo.update_webhook_outcome(
-                conn,
-                transaction_id=row["transaction_id"],
+            updated_row = {**row, "fund_ref_no": fund_ref}
+            sync_req = CallbackSyncRequest.from_record(
+                updated_row,
                 status=cb.status,
-                fund_ref_no=fund_ref,
-                failure_reason=cb.failure_reason,
+                updated_by="gateway_webhook",
             )
-            await self._log_audit(
-                conn, row["transaction_id"], row["fbr_number"], current_status,
-                cb.status, "WEBHOOK", adapter_name, cb.raw_payload,
-            )
+
+            async with conn.transaction():
+                await self.repo.update_webhook_outcome(
+                    conn,
+                    transaction_id=row["transaction_id"],
+                    status=cb.status,
+                    fund_ref_no=fund_ref,
+                    failure_reason=cb.failure_reason,
+                )
+                await self._log_audit(
+                    conn, row["transaction_id"], row["fbr_number"], current_status,
+                    cb.status, "WEBHOOK", adapter_name, cb.raw_payload,
+                )
+                await self._record_ledger_safely(
+                    conn, txn_row=updated_row, new_status=cb.status
+                )
+                outbox_id = await self._enqueue_outbox_safely(conn, sync_req=sync_req)
+
             await self.sync_transaction_callback(
                 conn,
-                CallbackSyncRequest.from_record(
-                    {**row, "fund_ref_no": fund_ref},
-                    status=cb.status,
-                    updated_by="gateway_webhook",
-                ),
+                sync_req,
+                outbox_id=outbox_id,
             )
             updated = await self.repo.get_transaction(conn, row["transaction_id"])
             assert updated is not None
@@ -342,15 +419,22 @@ class PaymentOrchestrator:
                     conn, transaction_id, row["fbr_number"], current_status,
                     target_status, "CHECKER", checker_id, audit_meta,
                 )
-
-            await self.sync_transaction_callback(
-                conn,
-                CallbackSyncRequest.from_record(
-                    {**row, "fund_ref_no": fund_ref},
+                updated_row = {**row, "fund_ref_no": fund_ref}
+                sync_req = CallbackSyncRequest.from_record(
+                    updated_row,
                     status=target_status,
                     updated_by=checker_id,
                     remarks=remarks if remarks is not None else row.get("remarks"),
-                ),
+                )
+                await self._record_ledger_safely(
+                    conn, txn_row=updated_row, new_status=target_status
+                )
+                outbox_id = await self._enqueue_outbox_safely(conn, sync_req=sync_req)
+
+            await self.sync_transaction_callback(
+                conn,
+                sync_req,
+                outbox_id=outbox_id,
             )
             updated = await self.repo.get_transaction(conn, transaction_id)
             assert updated is not None
@@ -398,6 +482,9 @@ class PaymentOrchestrator:
                         TransactionStatus.REVERSED, "ADMIN", actor_id,
                         {"refund_ref": refund_res.refund_ref, "reason": reason},
                     )
+                    await self._record_ledger_safely(
+                        conn, txn_row=locked, new_status=TransactionStatus.REVERSED
+                    )
             else:
                 refund_res = await adapter.process_refund(refund_req)
                 async with conn.transaction():
@@ -418,6 +505,9 @@ class PaymentOrchestrator:
                         TransactionStatus.REVERSED, "ADMIN", actor_id,
                         {"refund_ref": refund_res.refund_ref, "reason": reason},
                     )
+                    await self._record_ledger_safely(
+                        conn, txn_row=locked, new_status=TransactionStatus.REVERSED
+                    )
             updated = await self.repo.get_transaction(conn, transaction_id)
             assert updated is not None
             return updated
@@ -435,6 +525,7 @@ class PaymentOrchestrator:
         status: TransactionStatus,
         fund_ref_no: str,
         updated_by: str,
+        outbox_id: UUID | None = None,
     ) -> None:
         save_req = SavePaymentDetailsRequest(
             fbr_number=fbr_number,
@@ -451,6 +542,14 @@ class PaymentOrchestrator:
             except Exception as exc:
                 logger.exception("I-STEM save_payment_details failed for %s", trans_ref_id)
                 await self.repo.mark_callback_failed(conn, txn_id, f"save-payment-details: {exc}")
+                await self._record_outbox_failure_safely(
+                    conn,
+                    transaction_id=txn_id,
+                    outbox_id=outbox_id,
+                    attempt_count=0,
+                    max_attempts=8,
+                    error=f"save-payment-details: {exc}",
+                )
                 return
 
         await self.sync_transaction_callback(
@@ -466,12 +565,17 @@ class PaymentOrchestrator:
                 updated_by=updated_by,
                 transaction_date=datetime.now(UTC),
             ),
+            outbox_id=outbox_id,
         )
 
     async def sync_transaction_callback(
         self,
         conn: asyncpg.Connection,
         sync_req: CallbackSyncRequest,
+        *,
+        outbox_id: UUID | None = None,
+        attempt_count: int = 0,
+        max_attempts: int = 8,
     ) -> bool:
         cb_status = to_istem_callback_status(sync_req.status)
         if not cb_status:
@@ -497,11 +601,129 @@ class PaymentOrchestrator:
                 cb = self.circuits.get_or_create("istem_callback")
                 await cb.call(lambda: self.istem_client.send_payment_callback(payload))
             await self.repo.mark_callback_synced(conn, sync_req.transaction_id)
+            await self._mark_outbox_delivered_safely(
+                conn, transaction_id=sync_req.transaction_id, outbox_id=outbox_id
+            )
             return True
         except Exception as exc:
             logger.exception("I-STEM callback sync failed for %s", sync_req.trans_ref_id)
             await self.repo.mark_callback_failed(conn, sync_req.transaction_id, str(exc))
+            await self._record_outbox_failure_safely(
+                conn,
+                transaction_id=sync_req.transaction_id,
+                outbox_id=outbox_id,
+                attempt_count=attempt_count,
+                max_attempts=max_attempts,
+                error=str(exc),
+            )
             return False
+
+    async def _record_ledger_safely(
+        self,
+        conn: asyncpg.Connection,
+        *,
+        txn_row: dict[str, Any],
+        new_status: TransactionStatus,
+        fbr_row: dict[str, Any] | None = None,
+    ) -> None:
+        if new_status not in {TransactionStatus.SUCCESS, TransactionStatus.REVERSED}:
+            return
+        if Decimal(str(txn_row.get("amount_paid") or "0.00")) <= Decimal("0.00"):
+            return
+        try:
+            resolved_fbr = fbr_row
+            if resolved_fbr is None and txn_row.get("fbr_number"):
+                resolved_fbr = await self.repo.get_fbr_row(conn, str(txn_row["fbr_number"]))
+            await self.ledger.record_status_entry(
+                conn,
+                txn_row=txn_row,
+                new_status=new_status,
+                fbr_row=resolved_fbr,
+            )
+        except NotImplementedError:
+            logger.debug("Ledger storage not implemented in stub connection; skipping journal posting.")
+
+    async def _enqueue_outbox_safely(
+        self,
+        conn: asyncpg.Connection,
+        *,
+        sync_req: CallbackSyncRequest,
+    ) -> UUID | None:
+        cb_status = to_istem_callback_status(sync_req.status)
+        if not cb_status:
+            return None
+        payload = {
+            "transaction_id": str(sync_req.transaction_id),
+            "fbr_number": sync_req.fbr_number,
+            "booking_ref": sync_req.booking_ref,
+            "trans_ref_id": sync_req.trans_ref_id,
+            "amount_paid": f"{sync_req.amount_paid:.2f}",
+            "status": sync_req.status.value,
+            "stat_pmt": cb_status,
+            "fund_ref_no": sync_req.fund_ref_no,
+            "updated_by": sync_req.updated_by,
+            "transaction_date": sync_req.transaction_date.isoformat(),
+            "inv_number": sync_req.inv_number,
+            "remarks": sync_req.remarks,
+        }
+        try:
+            record = await self.outbox.enqueue(
+                conn,
+                transaction_id=sync_req.transaction_id,
+                fbr_number=sync_req.fbr_number,
+                payload=payload,
+                event_type="ISTEM_PAYMENT_CALLBACK",
+            )
+            return record.outbox_id
+        except NotImplementedError:
+            logger.debug("Outbox storage not implemented in stub connection; skipping outbox enqueue.")
+            return None
+
+    async def _mark_outbox_delivered_safely(
+        self,
+        conn: asyncpg.Connection,
+        *,
+        transaction_id: UUID,
+        outbox_id: UUID | None,
+    ) -> None:
+        try:
+            if outbox_id is not None:
+                await self.outbox.mark_delivered(conn, outbox_id)
+            else:
+                await self.repo.mark_outbox_pending_delivered(conn, transaction_id)
+        except NotImplementedError:
+            logger.debug("Outbox delivery update skipped on stub connection.")
+
+    async def _record_outbox_failure_safely(
+        self,
+        conn: asyncpg.Connection,
+        *,
+        transaction_id: UUID,
+        outbox_id: UUID | None,
+        attempt_count: int,
+        max_attempts: int,
+        error: str,
+    ) -> None:
+        try:
+            target_id = outbox_id
+            effective_attempt = attempt_count
+            effective_max = max_attempts
+            if target_id is None:
+                pending_row = await self.repo.get_pending_outbox_for_transaction(conn, transaction_id)
+                if not pending_row:
+                    return
+                target_id = UUID(str(pending_row["outbox_id"]))
+                effective_attempt = int(pending_row["attempt_count"])
+                effective_max = int(pending_row["max_attempts"])
+            await self.outbox.record_attempt_failure(
+                conn,
+                target_id,
+                attempt_count=effective_attempt,
+                max_attempts=effective_max,
+                error=error,
+            )
+        except NotImplementedError:
+            logger.debug("Outbox failure recording skipped on stub connection.")
 
     async def _sync_callback_only(
         self,

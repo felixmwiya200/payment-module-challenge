@@ -1,10 +1,10 @@
 # Felix Scope Assessment Report (I-STEM Payment Integration Module)
 
-- **Generated (UTC):** 2026-12-17T04:37:34.915125+00:00
-- **Overall Score:** **100.0 / 100.0**
-- **Aggregate Owned Python Coverage:** **90.01%**
-- **Author Attribution (`felix`):** 33 commits (`8940b7d feat: add Felix scope grader, idempotency fingerprinting, selective breakers, and expanded SOP`)
-- **Owned Files Total Lines:** 1878 lines across Python, SQL, and documentation
+- **Generated (UTC):** 2026-12-17T04:58:12.737368+00:00
+- **Overall Score:** **99.72 / 100.0**
+- **Aggregate Owned Python Coverage:** **87.44%**
+- **Author Attribution (`felix`):** 34 commits (`17cd5a0 chore: fix ruff lint findings across Felix-owned core, client, grant ledger, and grader`)
+- **Owned Files Total Lines:** 2100 lines across Python, SQL, and documentation
 
 ## Rubric Breakdown
 
@@ -15,7 +15,7 @@
 | 3. Security & Transaction Precision | 15.0 | 15.0 |
 | 4. Maintainability & Clean Boundaries | 15.0 | 15.0 |
 | 5. Architecture & SOP Documentation | 15.0 | 15.0 |
-| 6. Automated Coverage on Owned Code | 10.0 | 10.0 |
+| 6. Automated Coverage on Owned Code | 9.72 | 10.0 |
 
 ## Detailed Findings
 
@@ -57,11 +57,11 @@
 - institutional_sop.md documents Maker-Checker & Grant reversal: PASS
 - institutional_sop.md documents circuit-breaker & retry escalation: PASS
 
-### 6. Automated Coverage on Owned Code (10.0 / 10.0)
-- Aggregate owned statement coverage: 90.01% (667/741)
+### 6. Automated Coverage on Owned Code (9.72 / 10.0)
+- Aggregate owned statement coverage: 87.44% (710/812)
 - app/core/exceptions.py: 94.5%
 - app/core/models.py: 100.0%
-- app/core/orchestrator.py: 72.5%
+- app/core/orchestrator.py: 69.5%
 - app/core/resilience.py: 98.8%
 - app/core/state_machine.py: 100.0%
 - app/istem_client/client.py: 89.8%

@@ -17,7 +17,10 @@ class _ReconFakeConn:
         target = str(args[0])
         q = query.lower()
         for t in self.txns:
-            if "gateway_payment_id" in q and str(t.get("gateway_payment_id")) == target:
+            if ("fund_ref_no" in q or "gateway_payment_id" in q) and target in {
+                str(t.get("fund_ref_no")),
+                str(t.get("gateway_payment_id")),
+            }:
                 return t
             if "gateway_order_id" in q and str(t.get("gateway_order_id")) == target:
                 return t

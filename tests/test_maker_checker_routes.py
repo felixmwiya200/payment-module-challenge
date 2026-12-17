@@ -1,10 +1,11 @@
-from copy import deepcopy
-from datetime import datetime, timezone
-from decimal import Decimal
 import json
+import uuid
+from copy import deepcopy
+from datetime import UTC, datetime
+from decimal import Decimal
 from typing import Any
 from urllib.parse import parse_qs
-import uuid
+
 import httpx
 import pytest
 
@@ -14,12 +15,12 @@ from app.adapters.offline_bank import OfflineBankAdapter
 from app.adapters.online_gateway import OnlineGatewayAdapter
 from app.config import Settings
 from app.core.orchestrator import PaymentOrchestrator
-from app.core.state_machine import OfflinePaymentMethod, PaymentMode, TransactionStatus
+from app.core.state_machine import PaymentMode, TransactionStatus
 from app.istem_client.client import IStemSandboxClient
 from app.main import app
 from app.reconciliation.worker import ReconciliationWorker
-from app.security.replay_guard import ReplayGuard
 from app.security.rbac import hash_api_key, sign_actor_token
+from app.security.replay_guard import ReplayGuard
 from app.security.signatures import compute_hmac_sha256
 from app.ui.qr import encode_qr_matrix
 
@@ -100,6 +101,22 @@ class _FakeConn:
                 ):
                     return deepcopy(row)
             return None
+        if "FROM ledger_entries WHERE transaction_id = $1" in q:
+            txn_id = args[0]
+            want_rev = args[1] if len(args) > 1 else "false"
+            for entry in self.store.ledger_entries:
+                meta = entry.get("metadata") or {}
+                is_rev = "true" if meta.get("reversal") else "false"
+                if entry["transaction_id"] == txn_id and is_rev == want_rev:
+                    return {"1": 1}
+            return None
+        if "FROM outbox_events WHERE transaction_id = $1 AND status = 'PENDING'" in q:
+            rows = [
+                e for e in self.store.outbox_events
+                if e["transaction_id"] == args[0] and e["status"] == "PENDING"
+            ]
+            rows.sort(key=lambda e: e["created_at"], reverse=True)
+            return deepcopy(rows[0]) if rows else None
         raise NotImplementedError(f"Unsupported fetchrow query: {q}")
 
     async def fetch(self, query: str, *args: Any) -> list[dict[str, Any]]:
@@ -162,11 +179,20 @@ class _FakeConn:
             for ev in self.store.outbox_events:
                 counts[ev["status"]] = counts.get(ev["status"], 0) + 1
             return [{"status": k, "cnt": v} for k, v in counts.items()]
+        if "FROM outbox_events WHERE status = 'PENDING' AND next_retry_at <= NOW()" in q:
+            limit = int(args[0]) if args else 25
+            rows = [
+                deepcopy(ev)
+                for ev in self.store.outbox_events
+                if ev["status"] == "PENDING" and ev["next_retry_at"] <= datetime.now(UTC)
+            ]
+            rows.sort(key=lambda r: (r["next_retry_at"], r["created_at"]))
+            return rows[:limit]
         raise NotImplementedError(f"Unsupported fetch query: {q}")
 
     async def execute(self, query: str, *args: Any) -> None:
         q = " ".join(query.split())
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         if q.startswith("INSERT INTO fbr_records"):
             (
                 fbr_number, request_id, bkg_confirmation_id, cust_inst_id, equip_id,
@@ -345,6 +371,92 @@ class _FakeConn:
                 }
             )
             return
+
+        if q.startswith("INSERT INTO ledger_entries"):
+            entry_id, txn_id, fbr_number, account, side, amount, narration, metadata_json = args
+            self.store.ledger_entries.append(
+                {
+                    "entry_id": entry_id,
+                    "transaction_id": txn_id,
+                    "fbr_number": fbr_number,
+                    "account": account,
+                    "side": side,
+                    "amount": amount,
+                    "narration": narration,
+                    "metadata": json.loads(metadata_json) if isinstance(metadata_json, str) else metadata_json,
+                    "created_at": now,
+                }
+            )
+            return "INSERT 0 1"
+
+        if q.startswith("INSERT INTO outbox_events"):
+            (
+                outbox_id, transaction_id, fbr_number, event_type,
+                payload_json, max_attempts, next_retry_at,
+            ) = args
+            self.store.outbox_events.append(
+                {
+                    "outbox_id": outbox_id,
+                    "transaction_id": transaction_id,
+                    "fbr_number": fbr_number,
+                    "event_type": event_type,
+                    "payload": json.loads(payload_json) if isinstance(payload_json, str) else payload_json,
+                    "status": "PENDING",
+                    "attempt_count": 0,
+                    "max_attempts": max_attempts,
+                    "next_retry_at": next_retry_at,
+                    "last_error": None,
+                    "created_at": now,
+                    "delivered_at": None,
+                }
+            )
+            return "INSERT 0 1"
+
+        if q.startswith("UPDATE outbox_events SET status = 'DELIVERED'"):
+            target_id = args[0]
+            updated_count = 0
+            for ev in self.store.outbox_events:
+                if ev["outbox_id"] == target_id or (
+                    "WHERE transaction_id = $1" in q and ev["transaction_id"] == target_id and ev["status"] == "PENDING"
+                ):
+                    ev["status"] = "DELIVERED"
+                    if "attempt_count = attempt_count + 1" in q:
+                        ev["attempt_count"] = int(ev["attempt_count"]) + 1
+                    ev["delivered_at"] = now
+                    ev["last_error"] = None
+                    updated_count += 1
+            return f"UPDATE {updated_count}"
+
+        if q.startswith("UPDATE outbox_events SET status = 'DEAD_LETTER'"):
+            outbox_id, new_attempts, error = args
+            for ev in self.store.outbox_events:
+                if ev["outbox_id"] == outbox_id:
+                    ev["status"] = "DEAD_LETTER"
+                    ev["attempt_count"] = new_attempts
+                    ev["last_error"] = error
+                    return "UPDATE 1"
+            return "UPDATE 0"
+
+        if q.startswith("UPDATE outbox_events SET attempt_count = $2"):
+            outbox_id, new_attempts, next_retry_at, error = args
+            for ev in self.store.outbox_events:
+                if ev["outbox_id"] == outbox_id:
+                    ev["attempt_count"] = new_attempts
+                    ev["next_retry_at"] = next_retry_at
+                    ev["last_error"] = error
+                    return "UPDATE 1"
+            return "UPDATE 0"
+
+        if q.startswith("UPDATE outbox_events SET status = 'PENDING', attempt_count = 0"):
+            (outbox_id,) = args
+            for ev in self.store.outbox_events:
+                if ev["outbox_id"] == outbox_id and ev["status"] == "DEAD_LETTER":
+                    ev["status"] = "PENDING"
+                    ev["attempt_count"] = 0
+                    ev["next_retry_at"] = now
+                    ev["last_error"] = None
+                    return "UPDATE 1"
+            return "UPDATE 0"
 
         raise NotImplementedError(f"Unsupported execute query: {q}")
 
@@ -693,14 +805,14 @@ async def test_reconciliation_retry_cap_and_exceptions_endpoint(
         "maker_id": "maker.1",
         "checker_id": None,
         "status_updated_by": "maker.1",
-        "transaction_date": datetime.now(timezone.utc),
+        "transaction_date": datetime.now(UTC),
         "verified_at": None,
         "istem_synced": False,
         "istem_sync_attempts": 2,
         "istem_last_sync_at": None,
         "failure_reason": "500 upstream",
-        "created_at": datetime.now(timezone.utc),
-        "updated_at": datetime.now(timezone.utc),
+        "created_at": datetime.now(UTC),
+        "updated_at": datetime.now(UTC),
     }
 
     summary = await reconciler.reconcile_all()
@@ -785,3 +897,108 @@ async def test_payment_console_ui_endpoint() -> None:
     assert qr_resp.status_code == 200
     assert qr_resp.headers["content-type"].startswith("image/svg+xml")
     assert "<svg" in qr_resp.text and "<rect" in qr_resp.text
+
+
+@pytest.mark.asyncio
+async def test_orchestrator_ledger_outbox_and_worker_drain_in_memory(
+    wired_memory_app: dict[str, Any], sample_fbr_v1: dict[str, Any]
+) -> None:
+    pool: _FakePool = wired_memory_app["pool"]
+    orchestrator: PaymentOrchestrator = wired_memory_app["app"].state.orchestrator
+    reconciler: ReconciliationWorker = wired_memory_app["app"].state.reconciler
+    gateway = orchestrator.adapters["online_gateway"]
+
+    await orchestrator.ingest_fbr(sample_fbr_v1)
+    txn = await orchestrator.initiate_payment(
+        fbr_number=sample_fbr_v1["fbr_number"],
+        adapter_name="online_gateway",
+        payment_mode=PaymentMode.GATEWAY,
+        payment_method=None,
+        idempotency_key="idem-mem-ledger-outbox-1",
+        actor_id="researcher.1",
+    )
+    assert txn["status"] == "PENDING_GATEWAY"
+    assert len(pool.store.outbox_events) == 1
+    assert pool.store.outbox_events[0]["status"] == "DELIVERED"
+
+    raw_webhook = json.dumps(
+        {
+            "event": "PAYMENT.CAPTURED",
+            "status": "SUCCESS",
+            "trans_ref_id": txn["trans_ref_id"],
+            "gateway_order_id": txn["gateway_order_id"],
+            "bank_rrn": "UTR-MEM-901",
+        }
+    ).encode("utf-8")
+    sig = compute_hmac_sha256(gateway.webhook_secret, raw_webhook)
+    verified = await gateway.verify_callback({"X-Signature": f"sha256={sig}"}, raw_webhook)
+    settled = await orchestrator.process_gateway_webhook(
+        adapter_name="online_gateway",
+        headers={},
+        raw_body=raw_webhook,
+        verified_callback=verified,
+    )
+    assert settled["status"] == "SUCCESS"
+    assert len(pool.store.ledger_entries) == 4
+    assert len(pool.store.outbox_events) == 2
+    assert all(e["status"] == "DELIVERED" for e in pool.store.outbox_events)
+
+    # Simulate Phase 2 failure updating pending outbox row, then Phase 3 due outbox drain
+    pool.store.outbox_events[1]["status"] = "PENDING"
+    pool.store.outbox_events[1]["attempt_count"] = 0
+    pool.store.outbox_events[1]["next_retry_at"] = datetime(2020, 1, 1, tzinfo=UTC)
+    pool.store.transactions[txn["transaction_id"]]["istem_synced"] = False
+
+    async with pool.acquire() as conn:
+        await orchestrator._record_outbox_failure_safely(
+            conn,  # type: ignore[arg-type]
+            transaction_id=txn["transaction_id"],
+            outbox_id=None,
+            attempt_count=0,
+            max_attempts=8,
+            error="simulated-500",
+        )
+        assert pool.store.outbox_events[1]["attempt_count"] == 1
+
+    # Push next_retry_at back into due window and execute reconcile_all()
+    pool.store.outbox_events[1]["next_retry_at"] = datetime(2020, 1, 1, tzinfo=UTC)
+    summary = await reconciler.reconcile_all()
+    assert summary["unsynced_callbacks_retried"] == 1
+    assert pool.store.outbox_events[1]["status"] == "DELIVERED"
+
+    # Direct Phase 3 claim_due_batch execution when txn already synced
+    pool.store.outbox_events[1]["status"] = "PENDING"
+    pool.store.outbox_events[1]["next_retry_at"] = datetime(2020, 1, 1, tzinfo=UTC)
+    summary_phase3 = await reconciler.reconcile_all()
+    assert summary_phase3["unsynced_callbacks_retried"] == 0
+    assert pool.store.outbox_events[1]["status"] == "DELIVERED"
+
+    reversed_txn = await orchestrator.refund_transaction(
+        transaction_id=txn["transaction_id"],
+        actor_id="admin.1",
+        reason="Test reversal balancing",
+    )
+    assert reversed_txn["status"] == "REVERSED"
+    assert len(pool.store.ledger_entries) == 8
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=wired_memory_app["app"]), base_url="http://test"
+    ) as client:
+        tb_res = await client.get(
+            "/api/v1/ledger/trial-balance",
+            headers={"X-Actor-Id": "admin.1", "X-Actor-Role": "ADMIN"},
+        )
+        assert tb_res.status_code == 200
+        assert tb_res.json()["is_balanced"] is True
+
+        stats_res = await client.get(
+            "/api/v1/outbox/stats",
+            headers={"X-Actor-Id": "admin.1", "X-Actor-Role": "ADMIN"},
+        )
+        assert stats_res.status_code == 200
+        assert stats_res.json()["delivered"] == 2
+
+        receipt_res = await client.get(f"/api/v1/receipts/{txn['transaction_id']}")
+        assert receipt_res.status_code == 200
+        assert len(receipt_res.json()["ledger_postings"]) == 8
+        assert len(receipt_res.json()["audit_trail"]) >= 3
