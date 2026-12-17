@@ -194,7 +194,8 @@ class ReceiptService:
                 """,
                 txn_uuid,
             )
-            for r in a_rows or []:
+            for raw_r in a_rows or []:
+                r = dict(raw_r)
                 raw_det = r.get("details")
                 det_dict: dict[str, Any] = json.loads(raw_det) if isinstance(raw_det, str) else (dict(raw_det) if isinstance(raw_det, dict) else {})
                 cid = det_dict.get("correlation_id") or r.get("correlation_id")
