@@ -80,7 +80,74 @@ class FbrPaymentReceipt(BaseModel):
     ledger_postings: list[ReceiptLedgerLine] = Field(default_factory=list)
     correlation_ids: list[str] = Field(default_factory=list)
     audit_trail: list[AuditTrailEntry] = Field(default_factory=list)
+    amount_in_words: str = ""
     qr_verification: QrVerificationBlock
+
+
+_ONES = (
+    "",
+    "One",
+    "Two",
+    "Three",
+    "Four",
+    "Five",
+    "Six",
+    "Seven",
+    "Eight",
+    "Nine",
+    "Ten",
+    "Eleven",
+    "Twelve",
+    "Thirteen",
+    "Fourteen",
+    "Fifteen",
+    "Sixteen",
+    "Seventeen",
+    "Eighteen",
+    "Nineteen",
+)
+_TENS = ("", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety")
+
+
+def _two_digits_words(num: int) -> str:
+    if num < 20:
+        return _ONES[num]
+    tens, rem = divmod(num, 10)
+    return f"{_TENS[tens]} {_ONES[rem]}".strip()
+
+
+def _indian_integer_words(num: int) -> str:
+    if num == 0:
+        return "Zero"
+    parts: list[str] = []
+    crore, rem = divmod(num, 10_000_000)
+    if crore:
+        parts.append(f"{_indian_integer_words(crore)} Crore")
+    lakh, rem = divmod(rem, 100_000)
+    if lakh:
+        parts.append(f"{_two_digits_words(lakh)} Lakh")
+    thousand, rem = divmod(rem, 1_000)
+    if thousand:
+        parts.append(f"{_two_digits_words(thousand)} Thousand")
+    hundred, rem = divmod(rem, 100)
+    if hundred:
+        parts.append(f"{_ONES[hundred]} Hundred")
+    if rem:
+        if parts:
+            parts.append("and")
+        parts.append(_two_digits_words(rem))
+    return " ".join(parts)
+
+
+def amount_in_words_inr(amount: Decimal) -> str:
+    """Convert a monetary Decimal amount into Indian Rupee wording."""
+    q = _q2(amount)
+    rupees = int(q)
+    paise = int(((q - Decimal(rupees)) * 100).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+    rupee_text = f"Rupees {_indian_integer_words(rupees)}"
+    if paise > 0:
+        return f"{rupee_text} and {_two_digits_words(paise)} Paise Only"
+    return f"{rupee_text} Only"
 
 def _render_qr_svg(payload: str) -> str:
     size = 25
@@ -248,6 +315,7 @@ class ReceiptService:
             ledger_postings=ledger_lines,
             correlation_ids=seen_cids,
             audit_trail=audit_entries,
+            amount_in_words=amount_in_words_inr(tax.amount_paid),
             qr_verification=QrVerificationBlock(verification_code=short_code, verification_digest=digest, verification_payload=qr_payload, qr_svg=_render_qr_svg(qr_payload)),
         )
 
@@ -265,28 +333,32 @@ def render_printable_receipt_html(receipt: FbrPaymentReceipt) -> str:
     cid_badges = " ".join(f"<code class='cid'>{esc(c)}</code>" for c in receipt.correlation_ids) or "<span class='muted'>None</span>"
 
     return f"""<!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8" /><title>I-STEM Payment Receipt &mdash; {esc(receipt.receipt_number)}</title>
+<html lang="en"><head><meta charset="UTF-8" /><title>I-STEM Payment Receipt: {esc(receipt.receipt_number)}</title>
 <style>
   * {{ box-sizing: border-box; font-family: 'Segoe UI', Roboto, Arial, sans-serif; }}
-  body {{ margin: 0; padding: 24px; background: #f1f5f9; color: #0f172a; }}
-  .sheet {{ max-width: 860px; margin: 0 auto; background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 28px; }}
-  .top {{ display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0f172a; padding-bottom: 16px; gap: 16px; }}
-  .title h1 {{ margin: 0 0 4px; font-size: 1.25rem; }}
+  body {{ margin: 0; padding: 24px; background: #f4f7fb; color: #0f172a; }}
+  .sheet {{ max-width: 860px; margin: 0 auto; background: #fff; border: 1px solid #cbd5e1; border-top: 4px solid #0b2545; border-radius: 10px; padding: 28px; box-shadow: 0 2px 10px rgba(15, 44, 89, 0.08); }}
+  .top {{ display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0b2545; padding-bottom: 16px; gap: 16px; }}
+  .title h1 {{ margin: 0 0 4px; font-size: 1.25rem; color: #0b2545; }}
   .status {{ display: inline-block; margin-top: 8px; padding: 4px 10px; border-radius: 999px; font-weight: 700; font-size: 0.78rem; background: #dcfce7; color: #166534; }}
   .grid {{ display: grid; grid-template-columns: 1fr 1fr; gap: 10px 24px; margin: 16px 0; font-size: 0.86rem; }}
   .kv strong {{ display: inline-block; min-width: 150px; color: #334155; }}
-  h2 {{ font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.04em; color: #1e293b; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px; margin: 20px 0 10px; }}
+  h2 {{ font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.04em; color: #0b2545; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px; margin: 20px 0 10px; }}
   table {{ width: 100%; border-collapse: collapse; font-size: 0.83rem; }}
   th, td {{ border: 1px solid #e2e8f0; padding: 6px 10px; text-align: left; }}
-  th {{ background: #f8fafc; font-weight: 600; }}
+  th {{ background: #eef4fb; color: #0b2545; font-weight: 600; }}
   td.num, th.num {{ text-align: right; font-variant-numeric: tabular-nums; }}
   .total-row {{ background: #f8fafc; font-weight: 700; }}
+  .words-box {{ margin-top: 8px; padding: 8px 12px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.84rem; }}
+  .sign-grid {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 22px; }}
+  .sign-box {{ border: 1px dashed #cbd5e1; border-radius: 6px; padding: 10px; min-height: 68px; font-size: 0.78rem; color: #334155; }}
+  .sign-box strong {{ display: block; color: #0b2545; margin-bottom: 6px; }}
   .cid {{ background: #f1f5f9; border: 1px solid #cbd5e1; padding: 2px 6px; border-radius: 4px; font-size: 0.75rem; }}
   .qr-box {{ text-align: center; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px; background: #f8fafc; }}
   .qr-code {{ font-family: monospace; font-size: 0.72rem; font-weight: 700; margin-top: 4px; }}
-  .actions {{ max-width: 860px; margin: 0 auto 12px; display: flex; justify-content: flex-end; }}
-  button {{ background: #0f172a; color: #fff; border: none; padding: 9px 16px; border-radius: 6px; font-weight: 600; cursor: pointer; }}
-  @media print {{ body {{ background: #fff; padding: 0; }} .actions {{ display: none; }} .sheet {{ border: none; padding: 0; }} }}
+  .actions {{ max-width: 860px; margin: 0 auto 12px; display: flex; justify-content: flex-end; gap: 8px; }}
+  button {{ background: #0d9488; color: #fff; border: none; padding: 9px 16px; border-radius: 6px; font-weight: 600; cursor: pointer; }}
+  @media print {{ body {{ background: #fff; padding: 0; }} .actions {{ display: none; }} .sheet {{ border: none; box-shadow: none; padding: 0; }} }}
 </style></head><body>
   <div class="actions"><button onclick="window.print()">Print / Save PDF Receipt</button></div>
   <div class="sheet">
@@ -310,11 +382,18 @@ def render_printable_receipt_html(receipt: FbrPaymentReceipt) -> str:
       <tr><td>TDS Deducted at Source (Receivable)</td><td class="num">&#8377; {esc(str(tb.tds_amount))}</td></tr>
       <tr class="total-row"><td>Total Payable / Settled</td><td class="num">&#8377; {esc(str(tb.amount_paid))}</td></tr>
     </tbody></table>
+    <div class="words-box"><strong>Amount in Words:</strong> {esc(receipt.amount_in_words or amount_in_words_inr(tb.amount_paid))}</div>
     <h2>2. Double-Entry General Ledger Postings</h2>
     <table><thead><tr><th>Ledger Account</th><th>Side</th><th class="num">Amount</th><th>Narration</th></tr></thead><tbody>{ledger_rows}</tbody></table>
     <h2>3. X-Correlation-ID &amp; State Audit Trail</h2>
     <p style="font-size:0.82rem;margin:6px 0 10px;"><strong>Trace IDs:</strong> {cid_badges}</p>
     <table><thead><tr><th>State Transition</th><th>Actor</th><th>X-Correlation-ID</th><th>Timestamp</th></tr></thead><tbody>{audit_rows}</tbody></table>
+    <h2>4. Institutional Custody &amp; Sign-Off Record</h2>
+    <div class="sign-grid">
+      <div class="sign-box"><strong>Researcher / Maker</strong><div>ID: {esc(receipt.maker_id or 'Online Self-Service')}</div></div>
+      <div class="sign-box"><strong>Finance Checker / HOD</strong><div>Verified By: {esc(receipt.checker_id or 'Automated Webhook')}</div></div>
+      <div class="sign-box"><strong>CRF Custodian &amp; Dispatch Note</strong><div>Quote FBR <code>{esc(receipt.fbr_number)}</code> and sample count on parcel.</div></div>
+    </div>
   </div></body></html>"""
 
 

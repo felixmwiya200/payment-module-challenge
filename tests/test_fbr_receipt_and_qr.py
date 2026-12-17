@@ -1,6 +1,6 @@
-from datetime import datetime, timezone
-from decimal import Decimal
 import json
+from datetime import UTC, datetime
+from decimal import Decimal
 from typing import Any
 from uuid import uuid4
 
@@ -33,7 +33,7 @@ class _ReceiptFakeConn:
 
 
 def test_json_and_printable_html_receipt_with_gst_tds_audit_and_qr() -> None:
-    txn_id, fbr_num, now = uuid4(), "9999000888", datetime.now(timezone.utc)
+    txn_id, fbr_num, now = uuid4(), "9999000888", datetime.now(UTC)
     txn = {
         "transaction_id": txn_id, "trans_ref_id": "SBX889900AA1", "fbr_number": fbr_num, "booking_ref": "300456",
         "status": "SUCCESS", "payment_mode": "GATEWAY", "payment_method": "UPI", "adapter_name": "online_gateway",
@@ -75,8 +75,15 @@ def test_json_and_printable_html_receipt_with_gst_tds_audit_and_qr() -> None:
     assert Decimal(str(data["tax_breakdown"]["tds_amount"])) == Decimal("20.00")
     assert data["correlation_ids"] == ["cid-init-001", "cid-wh-002", "cid-view-003"]
     assert "<svg" in data["qr_verification"]["qr_svg"]
+    assert data["amount_in_words"] == "Rupees One Thousand One Hundred and Eighty Only"
 
     assert client.get(f"/api/v1/receipts/by-fbr/{fbr_num}").status_code == 200
     res_html = client.get(f"/ui/receipts/{txn_id}")
-    assert res_html.status_code == 200 and "@media print" in res_html.text and "cid-init-001" in res_html.text
+    assert (
+        res_html.status_code == 200
+        and "@media print" in res_html.text
+        and "cid-init-001" in res_html.text
+        and "Amount in Words" in res_html.text
+        and "Institutional Custody" in res_html.text
+    )
     assert client.get(f"/api/v1/receipts/{uuid4()}").status_code == 404

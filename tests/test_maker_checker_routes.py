@@ -894,6 +894,9 @@ async def test_payment_console_ui_endpoint() -> None:
     assert resp.status_code == 200
     assert "I-STEM Facility Booking Payment Portal" in resp.text
     assert "/api/v1/offline/pending" in resp.text
+    assert "Seed Interstate (IGST)" in resp.text
+    assert "Physical Sample Parcel Note" in resp.text
+    assert "loadAccountingHealth()" in resp.text
     assert qr_resp.status_code == 200
     assert qr_resp.headers["content-type"].startswith("image/svg+xml")
     assert "<svg" in qr_resp.text and "<rect" in qr_resp.text
